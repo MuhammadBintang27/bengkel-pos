@@ -5,6 +5,7 @@ import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
 import { del, errMsg, get } from '@/api/http'
 import BIcon from '@/components/BIcon.vue'
+import ImporSparepartDialog from '@/components/ImporSparepartDialog.vue'
 import TableSkeleton from '@/components/TableSkeleton.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { usePagedList } from '@/composables/usePagedList'
@@ -14,6 +15,7 @@ const router = useRouter()
 const route = useRoute()
 const toast = useToast()
 const confirm = useConfirm()
+const dlgImpor = ref(false)
 
 const list = usePagedList('/sparepart', { kategori_id: '', rak_id: '', stok: '', aktif: '' })
 const kategori = ref([])
@@ -64,8 +66,12 @@ function hapus(r) {
 
 <template>
   <PageHeader title="Sparepart" subtitle="Barang yang dijual dan dipakai servis, lengkap dengan satuan dan harga jual.">
-    <Button label="Tambah Sparepart" icon="pi pi-plus" @click="router.push('/sparepart/baru')" />
+    <div class="aksi-atas">
+      <Button label="Impor Excel" icon="pi pi-file-excel" severity="secondary" outlined @click="dlgImpor = true" />
+      <Button label="Tambah Sparepart" icon="pi pi-plus" @click="router.push('/sparepart/baru')" />
+    </div>
   </PageHeader>
+  <ImporSparepartDialog v-model:visible="dlgImpor" @saved="list.reset()" />
 
   <div class="panel">
     <div class="toolbar">
@@ -179,6 +185,11 @@ function hapus(r) {
 </template>
 
 <style scoped>
+.aksi-atas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .toolbar {
   display: flex;
   flex-wrap: wrap;
