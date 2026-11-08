@@ -3,7 +3,12 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useToast } from 'primevue/usetoast'
 import { errMsg, fieldErrors, get, post } from '@/api/http'
 import PageHeader from '@/components/PageHeader.vue'
+import PriveDialog from '@/components/PriveDialog.vue'
+import SaldoAwalDialog from '@/components/SaldoAwalDialog.vue'
 import { rp, tgl, ymd } from '@/utils/format'
+
+const dlgAwal = ref(false)
+const dlgPrive = ref(false)
 
 // Buku besar (owner): jurnal, neraca saldo, laba rugi, neraca. Jurnal otomatis dari transaksi; jurnal manual untuk saldo awal/penyesuaian.
 const toast = useToast()
@@ -90,8 +95,15 @@ async function simpan() {
 
 <template>
   <PageHeader title="Buku Besar" subtitle="Jurnal otomatis dari transaksi, neraca saldo, laba rugi, dan neraca.">
-    <Button label="Jurnal Manual" icon="pi pi-plus" @click="bukaManual" />
+    <div class="aksi-atas">
+      <Button label="Saldo Awal" icon="pi pi-flag" severity="secondary" outlined @click="dlgAwal = true" />
+      <Button label="Prive" icon="pi pi-wallet" severity="secondary" outlined @click="dlgPrive = true" />
+      <Button label="Jurnal Manual" icon="pi pi-plus" @click="bukaManual" />
+    </div>
   </PageHeader>
+
+  <SaldoAwalDialog v-model:visible="dlgAwal" @saved="muat()" />
+  <PriveDialog v-model:visible="dlgPrive" @saved="muat()" />
 
   <div class="panel filter">
     <SelectButton v-model="tab" :options="TAB" option-label="l" option-value="v" :allow-empty="false" aria-label="Laporan" />
@@ -215,6 +227,11 @@ async function simpan() {
 </template>
 
 <style scoped>
+.aksi-atas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .filter {
   display: flex;
   flex-wrap: wrap;
