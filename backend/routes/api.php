@@ -108,6 +108,8 @@ Route::middleware(['auth:sanctum', 'aktif'])->group(function () {
             Route::get('akun', [AkuntansiController::class, 'akun']);
             Route::get('jurnal', [AkuntansiController::class, 'jurnal']);
             Route::post('jurnal', [AkuntansiController::class, 'jurnalManual']);
+            Route::post('prive', [AkuntansiController::class, 'prive']);
+            Route::post('saldo-awal', [AkuntansiController::class, 'saldoAwal']);
             Route::get('neraca-saldo', [AkuntansiController::class, 'neracaSaldo']);
             Route::get('laba-rugi', [AkuntansiController::class, 'labaRugi']);
             Route::get('neraca', [AkuntansiController::class, 'neraca']);

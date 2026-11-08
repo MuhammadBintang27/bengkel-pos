@@ -93,6 +93,31 @@ class AkuntansiController extends Controller
         return response()->json(['data' => $j->load('baris.akun:id,kode,nama'), 'message' => 'Jurnal manual tercatat.'], 201);
     }
 
+    public function prive(Request $r, JurnalService $svc)
+    {
+        $d = $r->validate([
+            'jumlah' => 'required|integer|min:1|max:999999999999', 'sumber' => ['required', Rule::in(['laci', 'luar'])],
+            'tanggal' => 'required|date|before_or_equal:today', 'keterangan' => 'nullable|string|max:200',
+        ], ['jumlah.required' => 'Isi jumlah yang diambil.', 'jumlah.min' => 'Jumlah harus lebih dari nol.']);
+
+        $svc->prive((int) $d['jumlah'], $d['sumber'], $d['keterangan'] ?: 'Prive pemilik', $r->user(), $d['tanggal']);
+
+        return response()->json(['message' => 'Prive tercatat.'], 201);
+    }
+
+    public function saldoAwal(Request $r, JurnalService $svc)
+    {
+        $d = $r->validate([
+            'tanggal' => 'required|date|before_or_equal:today',
+            'kas_laci' => 'required|integer|min:0|max:999999999999', 'bank' => 'required|integer|min:0|max:999999999999',
+            'piutang_kasbon' => 'required|integer|min:0|max:999999999999', 'utang_usaha' => 'required|integer|min:0|max:999999999999',
+        ]);
+
+        $svc->saldoAwal($d, $r->user());
+
+        return response()->json(['message' => 'Saldo awal tercatat. Selisihnya masuk ke Modal Pemilik.'], 201);
+    }
+
     /** @return \Illuminate\Support\Collection<int, array> semua akun dengan mutasi dan saldo_debit (debit − kredit) pada rentang tanggal. */
     private function saldoAkun(?string $dari, string $sampai)
     {

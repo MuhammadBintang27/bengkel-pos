@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Jurnal;
 use App\Models\Pembelian;
 use App\Models\Pencairan;
 use App\Models\SaldoMutasi;
@@ -29,6 +30,10 @@ class KasController extends Controller
                 ->map(fn ($c) => ['jenis' => 'pencairan', 'keterangan' => "Pencairan {$c->nomor} ({$c->mekanik?->nama})", 'jumlah' => $c->dibayar]))
             ->merge(Pembelian::with('supplier:id,nama')->where('status', 'diterima')->where('status_bayar', 'lunas')->where('sumber', 'laci')->whereDate('dibayar_at', $tanggal)->get()
                 ->map(fn ($p) => ['jenis' => 'supplier', 'keterangan' => "Bayar supplier {$p->supplier?->nama} ({$p->nomor})", 'jumlah' => $p->total]))
+            // Prive dari laci (pemilik mengambil uang) juga mengurangi isi laci.
+            ->merge(Jurnal::where('sumber_tipe', 'prive')->whereNull('balik_dari')->whereDate('tanggal', $tanggal)
+                ->whereHas('baris', fn ($b) => $b->where('kredit', '>', 0)->whereHas('akun', fn ($a) => $a->where('kode', '1101')))->with('baris.akun')->get()
+                ->map(fn ($j) => ['jenis' => 'prive', 'keterangan' => $j->keterangan, 'jumlah' => (int) $j->baris->firstWhere('akun.kode', '1101')->kredit]))
             ->values();
 
         $tunai = (int) $masuk->where('metode', 'tunai')->sum('total');

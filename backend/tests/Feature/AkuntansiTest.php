@@ -186,6 +186,45 @@ class AkuntansiTest extends TestCase
         app(JurnalService::class)->catat('manual', null, 'rusak', [['1101', 100, 0], ['3101', 0, 90]]);
     }
 
+    public function test_saldo_awal_selisihnya_masuk_modal_dan_hanya_sekali(): void
+    {
+        $body = ['tanggal' => today()->format('Y-m-d'), 'kas_laci' => 1000000, 'bank' => 500000, 'piutang_kasbon' => 100000, 'utang_usaha' => 300000];
+        $this->login($this->kasir)->postJson('/api/akuntansi/saldo-awal', $body)->assertForbidden();
+
+        $this->login($this->owner)->postJson('/api/akuntansi/saldo-awal', $body)->assertCreated();
+        $this->assertSame(1000000, $this->saldo('1101'));
+        $this->assertSame(500000, $this->saldo('1102'));
+        $this->assertSame(100000, $this->saldo('1301'));
+        $this->assertSame(-300000, $this->saldo('2101'));
+        $this->assertSame(-1300000, $this->saldo('3101')); // 1.600.000 aset − 300.000 utang
+
+        $this->postJson('/api/akuntansi/saldo-awal', $body)->assertUnprocessable()->assertJsonValidationErrors('kas_laci');
+        $this->assertSame(1, DB::table('jurnals')->count());
+    }
+
+    public function test_saldo_awal_dengan_utang_lebih_besar_dari_aset_membuat_modal_negatif(): void
+    {
+        $this->login($this->owner)->postJson('/api/akuntansi/saldo-awal', ['tanggal' => today()->format('Y-m-d'), 'kas_laci' => 100000, 'bank' => 0, 'piutang_kasbon' => 0, 'utang_usaha' => 400000])->assertCreated();
+        $this->assertSame(300000, $this->saldo('3101')); // debit: modal defisit
+    }
+
+    public function test_prive_mengurangi_kas_dan_ekuitas_dan_tampil_di_rekap_kas(): void
+    {
+        $this->login($this->owner)->postJson('/api/akuntansi/saldo-awal', ['tanggal' => today()->format('Y-m-d'), 'kas_laci' => 500000, 'bank' => 0, 'piutang_kasbon' => 0, 'utang_usaha' => 0]);
+        $this->postJson('/api/akuntansi/prive', ['jumlah' => 120000, 'sumber' => 'laci', 'tanggal' => today()->format('Y-m-d'), 'keterangan' => 'Uang makan'])->assertCreated();
+
+        $this->assertSame(380000, $this->saldo('1101'));
+        $this->assertSame(120000, $this->saldo('3201'));
+        $this->getJson('/api/laporan/kas')->assertOk()->assertJsonPath('data.total_keluar', 120000)->assertJsonPath('data.keluar.0.jenis', 'prive');
+
+        $n = $this->getJson('/api/akuntansi/neraca')->assertOk()->json('data');
+        $this->assertSame($n['total_aset'], $n['total_kewajiban'] + $n['total_ekuitas']);
+        $this->assertSame(380000, $n['total_ekuitas']); // modal 500.000 − prive 120.000
+
+        $this->postJson('/api/akuntansi/prive', ['jumlah' => 0, 'sumber' => 'laci', 'tanggal' => today()->format('Y-m-d')])->assertUnprocessable();
+        $this->login($this->kasir)->postJson('/api/akuntansi/prive', ['jumlah' => 1000, 'sumber' => 'laci', 'tanggal' => today()->format('Y-m-d')])->assertForbidden();
+    }
+
     public function test_bangun_jurnal_dari_data_lama_dan_aman_diulang(): void
     {
         // Data "sebelum buku besar": ditulis langsung ke tabel, tanpa lewat service.

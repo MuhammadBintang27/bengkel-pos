@@ -128,6 +128,36 @@ class JurnalService
         ], $user, $tanggal);
     }
 
+    /** Prive: pemilik mengambil uang untuk keperluan pribadi. Mengurangi ekuitas dan kas (laci atau luar). */
+    public function prive(int $jumlah, string $sumber, string $keterangan, User $user, $tanggal = null): ?Jurnal
+    {
+        return $this->catat('prive', null, $keterangan, [['3201', $jumlah, 0], [$this->kas($sumber), 0, $jumlah]], $user, $tanggal);
+    }
+
+    /**
+     * Saldo awal saat mulai memakai sistem: kas, bank, piutang kasbon dan utang supplier yang sudah ada.
+     * Selisihnya otomatis masuk Modal Pemilik (aset − utang), jadi pemilik tidak perlu menghitung jurnalnya.
+     */
+    public function saldoAwal(array $d, User $user): Jurnal
+    {
+        if (Jurnal::where('sumber_tipe', 'saldo_awal')->exists()) {
+            throw ValidationException::withMessages(['kas_laci' => 'Saldo awal sudah pernah dicatat. Koreksi lewat jurnal manual.']);
+        }
+        $aset = (int) $d['kas_laci'] + (int) $d['bank'] + (int) $d['piutang_kasbon'];
+        $utang = (int) $d['utang_usaha'];
+        $modal = $aset - $utang; // negatif bila utang lebih besar dari aset
+
+        $j = $this->catat('saldo_awal', null, 'Saldo awal', [
+            ['1101', (int) $d['kas_laci'], 0], ['1102', (int) $d['bank'], 0], ['1301', (int) $d['piutang_kasbon'], 0],
+            ['2101', 0, $utang], ['3101', max(-$modal, 0), max($modal, 0)],
+        ], $user, $d['tanggal']);
+        if (! $j) {
+            throw ValidationException::withMessages(['kas_laci' => 'Isi minimal satu saldo yang bukan nol.']);
+        }
+
+        return $j;
+    }
+
     /** Jurnal manual owner (mis. saldo awal kas). Semua baris divalidasi seimbang. */
     public function manual(string $tanggal, string $keterangan, array $baris, User $user): Jurnal
     {
