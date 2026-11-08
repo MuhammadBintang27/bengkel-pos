@@ -47,6 +47,7 @@ class DatabaseSeeder extends Seeder
             }
         }
 
-        $this->call([SupplierContohSeeder::class, SparepartContohSeeder::class]);
+        // Sparepart sengaja tidak di-seed: isi lewat Sparepart > Impor Excel (contoh: database/contoh/contoh-stok-awal.xlsx).
+        $this->call([SupplierContohSeeder::class]);
     }
 }
