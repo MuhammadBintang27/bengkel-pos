@@ -30,6 +30,7 @@ const routes = [
   { path: '/pencairan/:id(\\d+)', component: () => import('@/views/PencairanView.vue'), meta: { roles: ['owner'], title: 'Detail Pencairan' } },
 
   { path: '/laporan', component: () => import('@/views/LaporanView.vue'), meta: { roles: ['owner'], title: 'Laporan' } },
+  { path: '/laporan/buku-besar', component: () => import('@/views/AkuntansiView.vue'), meta: { roles: ['owner'], title: 'Buku Besar' } },
   { path: '/laporan/kas', component: () => import('@/views/KasView.vue'), meta: { roles: OK, title: 'Rekap Kas' } },
 
   { path: '/master/:jenis', component: () => import('@/views/MasterView.vue'), meta: { roles: OK, title: 'Master Data' } },

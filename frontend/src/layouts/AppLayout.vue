@@ -49,6 +49,7 @@ const NAV = [
     children: [
       { label: 'Penjualan & Laba', to: '/laporan', roles: ['owner'] },
       { label: 'Rekap Kas', to: '/laporan/kas' },
+      { label: 'Buku Besar', to: '/laporan/buku-besar', roles: ['owner'] },
     ],
   },
   {
