@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 /** Penerimaan barang dari supplier: draft → diterima (stok + HPP rata-rata) → bayar (lunas/tempo) → bisa dibatalkan owner. */
 class PembelianService
 {
-    public function __construct(private StokService $stok)
+    public function __construct(private StokService $stok, private JurnalService $jurnal)
     {
     }
 
@@ -56,14 +56,15 @@ class PembelianService
     }
 
     /** Bayar pembelian tempo yang sudah diterima. */
-    public function bayar(Pembelian $p, string $metode, string $sumber): Pembelian
+    public function bayar(Pembelian $p, string $metode, string $sumber, ?User $user = null): Pembelian
     {
-        return DB::transaction(function () use ($p, $metode, $sumber) {
+        return DB::transaction(function () use ($p, $metode, $sumber, $user) {
             $p = Pembelian::lockForUpdate()->findOrFail($p->id);
             if ($p->status !== 'diterima' || $p->status_bayar !== 'tempo') {
                 throw ValidationException::withMessages(['status' => 'Hanya pembelian tempo yang sudah diterima dan belum lunas yang bisa dibayar.']);
             }
             $p->update(['status_bayar' => 'lunas', 'dibayar_at' => now(), 'metode_bayar' => $metode, 'sumber' => $sumber]);
+            $this->jurnal->bayarSupplier($p, $user);
 
             return $p;
         });
@@ -90,6 +91,7 @@ class PembelianService
                 }
             }
 
+            $this->jurnal->balik('pembelian', $p->id, "Batal {$p->nomor}", $user);
             $p->update(['status' => 'batal', 'batal_at' => now(), 'batal_user_id' => $user->id, 'batal_alasan' => $alasan]);
 
             return $p;
@@ -181,6 +183,11 @@ class PembelianService
             'metode_bayar' => $lunas ? $terima['metode_bayar'] : null,
             'sumber' => $lunas ? $terima['sumber'] : null,
         ])->save();
+
+        $this->jurnal->terimaBarang($p, $user);
+        if ($lunas) {
+            $this->jurnal->bayarSupplier($p, $user);
+        }
 
         return $p;
     }

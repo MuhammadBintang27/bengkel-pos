@@ -11,6 +11,10 @@ use Illuminate\Validation\ValidationException;
 /** Satu-satunya pintu perubahan stok: kunci baris, tolak stok minus, catat kartu stok. */
 class StokService
 {
+    public function __construct(private JurnalService $jurnal)
+    {
+    }
+
     /**
      * @param  float  $qtyDasar  + masuk, − keluar, dalam satuan dasar sparepart
      * @param  array  $ref  ['transaksi_id' => .., 'pembelian_id' => ..]
@@ -65,10 +69,14 @@ class StokService
             $lama = (int) $sp->hpp;
             $sp->forceFill(['hpp' => $hppBaru])->save();
 
-            return StokMutasi::create([
+            $m = StokMutasi::create([
                 'sparepart_id' => $sp->id, 'qty' => 0, 'jenis' => 'koreksi_hpp', 'user_id' => $user->id,
                 'keterangan' => 'HPP Rp '.number_format($lama, 0, ',', '.').' → Rp '.number_format($hppBaru, 0, ',', '.').': '.$ket,
             ]);
+            // Nilai persediaan berubah sebesar stok × selisih HPP (stok minus tidak dinilai).
+            $this->jurnal->selisihPersediaan($m->id, (int) round(max((float) $sp->stok, 0) * ($hppBaru - $lama)), 'Koreksi HPP', $user);
+
+            return $m;
         });
     }
 
@@ -83,7 +91,10 @@ class StokService
                 throw ValidationException::withMessages(['stok_baru' => 'Stok sudah sama dengan hasil hitungan Anda, tidak ada yang perlu disesuaikan.']);
             }
 
-            return $this->ubah($sp->id, $selisih, 'penyesuaian', $user, [], $ket);
+            $m = $this->ubah($sp->id, $selisih, 'penyesuaian', $user, [], $ket);
+            $this->jurnal->selisihPersediaan($m->id, (int) round($selisih * $sp->hpp), 'Penyesuaian stok', $user);
+
+            return $m;
         });
     }
 }

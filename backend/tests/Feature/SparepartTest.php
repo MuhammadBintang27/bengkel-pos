@@ -63,6 +63,10 @@ class SparepartTest extends TestCase
         $this->assertEquals(24, $sp->stok);
         $this->assertSame(15000, $sp->hpp);
         $this->assertDatabaseHas('stok_mutasis', ['sparepart_id' => $sp->id, 'jenis' => 'awal', 'qty' => 24]);
+        // Buku besar: persediaan 24 × 15.000 = 360.000 lawannya modal pemilik.
+        $this->assertDatabaseHas('jurnals', ['sumber_tipe' => 'stok', 'keterangan' => 'Stok awal']);
+        $this->assertSame(360000, (int) \DB::table('jurnal_baris')->where('debit', '>', 0)->sum('debit'));
+        $this->assertSame(360000, (int) \DB::table('jurnal_baris')->sum('kredit'));
     }
 
     public function test_stok_awal_wajib_disertai_harga_beli(): void

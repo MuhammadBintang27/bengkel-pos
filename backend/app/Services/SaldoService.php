@@ -14,6 +14,10 @@ use Illuminate\Validation\ValidationException;
 /** Buku komisi mekanik. Saldo = jumlah semua baris yang belum dicairkan (pencairan_id kosong). */
 class SaldoService
 {
+    public function __construct(private JurnalService $jurnal)
+    {
+    }
+
     /** Saat transaksi lunas: satu baris komisi per mekanik. */
     public function catatKomisi(Transaksi $t, User $user): void
     {
@@ -69,10 +73,13 @@ class SaldoService
                     : "Melebihi batas kasbon {$m->nama}. Sisa jatah kasbon: Rp ".number_format(max($sisa, 0), 0, ',', '.').'.']);
             }
 
-            return SaldoMutasi::create([
+            $row = SaldoMutasi::create([
                 'mekanik_id' => $m->id, 'tanggal' => today(), 'jumlah' => -$jumlah, 'jenis' => 'kasbon', 'metode' => $metode,
                 'sumber' => $sumber, 'user_id' => $user->id, 'keterangan' => $ket ?: 'Kasbon',
             ]);
+            $this->jurnal->kasbon($row, $user);
+
+            return $row;
         });
     }
 
@@ -99,6 +106,7 @@ class SaldoService
                         'dibayar' => $dibayar, 'metode' => $metode, 'sumber' => $sumber, 'user_id' => $user->id, 'catatan' => $catatan,
                     ]);
                     SaldoMutasi::whereIn('id', $rows->pluck('id'))->update(['pencairan_id' => $c->id]);
+                    $this->jurnal->pencairan($c, $user);
 
                     return $c;
                 });
@@ -119,6 +127,7 @@ class SaldoService
                 throw ValidationException::withMessages(['status' => 'Pencairan ini sudah dibatalkan.']);
             }
             SaldoMutasi::where('pencairan_id', $c->id)->update(['pencairan_id' => null]);
+            $this->jurnal->balik('pencairan', $c->id, "Batal pencairan {$c->nomor}", $user);
             $c->update(['batal_at' => now(), 'batal_user_id' => $user->id, 'batal_alasan' => $alasan]);
 
             return $c;

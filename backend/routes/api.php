@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AkuntansiController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CariController;
 use App\Http\Controllers\Api\DashboardController;
@@ -103,6 +104,14 @@ Route::middleware(['auth:sanctum', 'aktif'])->group(function () {
         Route::post('pembelian/{id}/batal', [PembelianController::class, 'batal'])->whereNumber('id');
         Route::post('stok/{id}/penyesuaian', [StokController::class, 'penyesuaian'])->whereNumber('id');
         Route::post('stok/{id}/koreksi-hpp', [StokController::class, 'koreksiHpp'])->whereNumber('id');
+        Route::prefix('akuntansi')->group(function () {
+            Route::get('akun', [AkuntansiController::class, 'akun']);
+            Route::get('jurnal', [AkuntansiController::class, 'jurnal']);
+            Route::post('jurnal', [AkuntansiController::class, 'jurnalManual']);
+            Route::get('neraca-saldo', [AkuntansiController::class, 'neracaSaldo']);
+            Route::get('laba-rugi', [AkuntansiController::class, 'labaRugi']);
+            Route::get('neraca', [AkuntansiController::class, 'neraca']);
+        });
         Route::get('pengaturan', [PengaturanController::class, 'show']);
         Route::put('pengaturan', [PengaturanController::class, 'update']);
     });

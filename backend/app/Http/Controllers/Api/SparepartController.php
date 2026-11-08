@@ -7,6 +7,7 @@ use App\Models\Rak;
 use App\Models\Sparepart;
 use App\Models\SparepartSatuan;
 use App\Models\StokMutasi;
+use App\Services\JurnalService;
 use App\Services\StokService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -64,11 +65,11 @@ class SparepartController extends Controller
         return response()->json(['data' => Sparepart::with(self::LOAD)->findOrFail($id)]);
     }
 
-    public function store(Request $r, StokService $stok)
+    public function store(Request $r, StokService $stok, JurnalService $jurnal)
     {
         $data = $this->validasi($r, null);
 
-        $sp = DB::transaction(function () use ($data, $r, $stok) {
+        $sp = DB::transaction(function () use ($data, $r, $stok, $jurnal) {
             $sp = new Sparepart;
             $sp->forceFill(array_merge(Arr::only($data, self::KOLOM), ['hpp' => (int) ($data['hpp'] ?? 0), 'kode' => $data['kode'] ?? 'TMP'.uniqid()]));
             $sp->save();
@@ -78,7 +79,8 @@ class SparepartController extends Controller
             $this->sinkronSatuan($sp, $data['satuans']);
 
             if (($data['stok_awal'] ?? 0) > 0) {
-                $stok->ubah($sp->id, (float) $data['stok_awal'], 'awal', $r->user(), [], 'Stok awal');
+                $m = $stok->ubah($sp->id, (float) $data['stok_awal'], 'awal', $r->user(), [], 'Stok awal');
+                $jurnal->stokAwal($m->id, (int) round((float) $data['stok_awal'] * $sp->hpp), $r->user());
             }
 
             return $sp;
@@ -91,11 +93,11 @@ class SparepartController extends Controller
      * Tambah barang baru dari layar penerimaan (boleh kasir). Stok awal dan HPP ditolak di sini:
      * stok hanya boleh masuk lewat penerimaan barang, supaya tercatat dengan harga belinya.
      */
-    public function storeCepat(Request $r, StokService $stok)
+    public function storeCepat(Request $r, StokService $stok, JurnalService $jurnal)
     {
         $r->validate(['stok_awal' => 'prohibited', 'hpp' => 'prohibited']);
 
-        return $this->store($r, $stok);
+        return $this->store($r, $stok, $jurnal);
     }
 
     public function update(Request $r, int $id)

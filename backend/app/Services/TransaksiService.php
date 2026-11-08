@@ -21,7 +21,7 @@ use Illuminate\Validation\ValidationException;
  */
 class TransaksiService
 {
-    public function __construct(private StokService $stok, private SaldoService $saldo)
+    public function __construct(private StokService $stok, private SaldoService $saldo, private JurnalService $jurnal)
     {
     }
 
@@ -289,6 +289,7 @@ class TransaksiService
                 'kembalian' => $metode === 'tunai' ? $dibayar - $t->total : 0, 'lunas_at' => now(),
             ]);
             $this->saldo->catatKomisi($t, $user);
+            $this->jurnal->penjualan($t, $user);
 
             return $t;
         });
@@ -307,6 +308,7 @@ class TransaksiService
             }
             if ($lunas) {
                 $this->saldo->koreksiKomisi($t, $user);
+                $this->jurnal->balik('transaksi', $t->id, "Batal {$t->nomor}", $user);
             }
 
             $t->update(['status' => 'batal', 'batal_at' => now(), 'batal_user_id' => $user->id, 'batal_alasan' => $alasan]);

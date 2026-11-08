@@ -89,7 +89,7 @@ class PembelianController extends Controller
             'sumber' => ['required', Rule::in(['laci', 'luar'])],
         ]);
 
-        return response()->json(['data' => $this->bentuk($this->svc->bayar(Pembelian::findOrFail($id), $d['metode_bayar'], $d['sumber'])), 'message' => 'Pembayaran ke supplier tercatat. Tempo lunas.']);
+        return response()->json(['data' => $this->bentuk($this->svc->bayar(Pembelian::findOrFail($id), $d['metode_bayar'], $d['sumber'], $r->user())), 'message' => 'Pembayaran ke supplier tercatat. Tempo lunas.']);
     }
 
     public function batal(Request $r, int $id)
