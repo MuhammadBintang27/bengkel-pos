@@ -10,8 +10,9 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use OpenSpout\Common\Entity\Row;
-use OpenSpout\Writer\XLSX\Writer;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
 
 class ImporSparepartTest extends TestCase
@@ -33,13 +34,9 @@ class ImporSparepartTest extends TestCase
     private function xlsx(array $rows, ?array $kepala = null): UploadedFile
     {
         $path = tempnam(sys_get_temp_dir(), 'imp').'.xlsx';
-        $w = new Writer();
-        $w->openToFile($path);
-        $w->addRow(Row::fromValues($kepala ?? self::KEPALA));
-        foreach ($rows as $r) {
-            $w->addRow(Row::fromValues($r));
-        }
-        $w->close();
+        $book = new Spreadsheet();
+        $book->getActiveSheet()->setTitle('Barang')->fromArray(array_merge([$kepala ?? self::KEPALA], $rows), null, 'A1', true);
+        (new Xlsx($book))->save($path);
 
         return new UploadedFile($path, 'stok.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
     }
@@ -63,7 +60,7 @@ class ImporSparepartTest extends TestCase
 
     public function test_simpan_membuat_barang_stok_awal_dan_jurnal_persediaan(): void
     {
-        $f = $this->xlsx([['BSI', 'Busi', 'Elektrikal', 'pcs', 24, 15000, 20000], ['', 'Oli', 'Pelumas', 'liter', 3, '50.000', '70000']]);
+        $f = $this->xlsx([['BSI', 'Busi', 'Elektrikal', 'pcs', 24, 15000, 20000], ['', 'Oli', 'Pelumas', 'liter', 3, 'Rp 50.000', '70000']]);
 
         $this->kirim($f, true)->assertOk()->assertJsonPath('data.disimpan', true);
 
@@ -76,7 +73,7 @@ class ImporSparepartTest extends TestCase
 
         $oli = Sparepart::where('nama', 'Oli')->first();
         $this->assertStringStartsWith('SP', $oli->kode); // kode kosong dibuat otomatis
-        $this->assertSame(50000, (int) $oli->hpp);        // "50.000" dibaca sebagai 50 ribu
+        $this->assertSame(50000, (int) $oli->hpp);        // "Rp 50.000" (teks) dibaca sebagai 50 ribu
 
         // Buku besar: persediaan = 24 × 15.000 + 3 × 50.000 = 510.000, lawannya modal pemilik.
         $this->assertSame(510000, (int) DB::table('jurnal_baris')->join('akuns', 'akuns.id', '=', 'jurnal_baris.akun_id')->where('akuns.kode', '1201')->sum('debit'));
@@ -148,5 +145,56 @@ class ImporSparepartTest extends TestCase
 
         $res = $this->login($this->owner)->get('/api/impor-sparepart/template')->assertOk();
         $this->assertStringContainsString('spreadsheetml', (string) $res->headers->get('content-type'));
+    }
+
+    public function test_template_informatif_dan_baris_contoh_dilewati_saat_impor(): void
+    {
+        KategoriSparepart::create(['nama' => 'Kategori Sendiri']);
+        $res = $this->login($this->owner)->get('/api/impor-sparepart/template')->assertOk();
+        $path = $res->baseResponse->getFile()->getPathname();
+
+        $book = IOFactory::load($path);
+        $this->assertSame(['Petunjuk Pengisian', 'Barang', '_referensi'], $book->getSheetNames());
+        $this->assertSame('hidden', $book->getSheetByName('_referensi')->getSheetState());
+
+        $barang = $book->getSheetByName('Barang');
+        $this->assertSame('NAMA*', $barang->getCell('A2')->getValue());
+        $this->assertSame('FFC0392B', $barang->getStyle('A2')->getFill()->getStartColor()->getARGB()); // wajib = merah
+        $this->assertSame('FF7F8C8D', $barang->getStyle('C2')->getFill()->getStartColor()->getARGB()); // opsional = abu-abu
+        $this->assertNotEmpty($barang->getCell('B3')->getValue());                                     // baris penjelasan
+        $this->assertSame('A4', $barang->getFreezePane());
+        $this->assertNotEmpty($barang->getDataValidation('B10')->getFormula1());                       // dropdown kategori
+        $this->assertSame('Kategori Sendiri', $book->getSheetByName('_referensi')->getCell('A2')->getValue()); // master yang sudah ada tampil dulu
+
+        // Template apa adanya (penjelasan + 2 baris contoh) tidak boleh menghasilkan barang.
+        $file = new UploadedFile($path, 'template.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+        $this->kirim($file, true)->assertUnprocessable()->assertJsonValidationErrors('file');
+        $this->assertSame(0, Sparepart::count());
+    }
+
+    public function test_baris_contoh_yang_sudah_ditimpa_tetap_diimpor_dan_satuan_besar_didukung(): void
+    {
+        // Pengguna mengganti nama dan angka contoh, tetapi lupa menghapus CATATAN "CONTOH": tidak boleh hilang diam-diam.
+        $kepala = ['NAMA*', 'KATEGORI*', 'SATUAN*', 'SATUAN_BESAR', 'ISI_BESAR', 'STOK', 'HARGA_BELI', 'HARGA_JUAL*', 'HARGA_JUAL_BESAR', 'BARCODE', 'CATATAN'];
+        $f = $this->xlsx([['Kampas Rem Depan', 'Rem', 'pcs', 'box', 10, 20, 12000, 18000, 160000, '8991234567890', 'CONTOH - hapus/timpa'], ['Rantai 428', 'Rantai & Gir', 'pcs', 'dus', 5, 0, '', 90000, '', '', '']], $kepala);
+
+        $this->kirim($f, true)->assertOk()->assertJsonPath('data.valid', 2)->assertJsonPath('data.dilewati', 0);
+
+        $kampas = Sparepart::where('nama', 'Kampas Rem Depan')->first();
+        $this->assertEquals(20, $kampas->stok);
+        $satuan = SparepartSatuan::where('sparepart_id', $kampas->id)->orderBy('isi')->get();
+        $this->assertCount(2, $satuan);
+        $this->assertSame(160000, (int) $satuan[1]->harga_jual);          // harga besar diisi manual
+        $this->assertSame('8991234567890', $satuan[0]->barcode);         // barcode panjang tidak jadi notasi ilmiah
+
+        $rantai = Sparepart::where('nama', 'Rantai 428')->first();
+        $this->assertSame(450000, (int) SparepartSatuan::where('sparepart_id', $rantai->id)->orderByDesc('isi')->value('harga_jual')); // 90.000 × 5 otomatis
+    }
+
+    public function test_satuan_besar_tanpa_isi_ditolak(): void
+    {
+        $kepala = ['NAMA*', 'KATEGORI*', 'SATUAN*', 'SATUAN_BESAR', 'HARGA_JUAL*'];
+        $res = $this->kirim($this->xlsx([['Busi', 'Elektrikal', 'pcs', 'box', 20000]], $kepala), false)->assertOk()->assertJsonPath('data.galat', 1);
+        $this->assertStringContainsString('isi_besar', $res->json('data.baris.0.galat.0'));
     }
 }
