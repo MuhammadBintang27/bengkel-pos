@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AkuntansiController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CariController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\ImporSparepartController;
 use App\Http\Controllers\Api\KasController;
 use App\Http\Controllers\Api\LaporanController;
 use App\Http\Controllers\Api\MasterController;
@@ -100,6 +101,8 @@ Route::middleware(['auth:sanctum', 'aktif'])->group(function () {
         Route::get('pencairan', [PencairanController::class, 'index']);
         Route::post('pencairan/{id}/batal', [PencairanController::class, 'batal'])->whereNumber('id');
 
+        Route::get('impor-sparepart/template', [ImporSparepartController::class, 'template']);
+        Route::post('impor-sparepart', [ImporSparepartController::class, 'impor']);
         Route::apiResource('sparepart', SparepartController::class);
         Route::post('pembelian/{id}/batal', [PembelianController::class, 'batal'])->whereNumber('id');
         Route::post('stok/{id}/penyesuaian', [StokController::class, 'penyesuaian'])->whereNumber('id');
