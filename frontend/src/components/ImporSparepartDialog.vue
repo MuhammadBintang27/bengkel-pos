@@ -36,7 +36,7 @@ async function unduhTemplate() {
     const res = await http.get('/impor-sparepart/template', { responseType: 'blob' })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(res.data)
-    a.download = 'template-stok-awal.xlsx'
+    a.download = 'template-stok-awal-bengkel.xlsx'
     a.click()
     URL.revokeObjectURL(a.href)
   } catch (e) {
@@ -73,7 +73,7 @@ async function kirim(simpan) {
   <Dialog v-model:visible="visible" modal header="Impor Stok Awal dari Excel" :style="{ width: '60rem' }" :breakpoints="{ '1000px': '96vw' }" :closable="!memuat">
     <div class="isi">
       <ol class="langkah muted">
-        <li>Unduh template, isi barang dan stoknya (satu satuan dasar per barang).</li>
+        <li>Unduh template lalu baca sheet <strong>Petunjuk Pengisian</strong>. Isi sheet <strong>Barang</strong>: satu baris satu barang, sudah termasuk stok hari ini. Baris kuning adalah contoh.</li>
         <li>Pilih file lalu klik <strong>Periksa</strong>. Belum ada yang tersimpan.</li>
         <li>Kalau semua baris valid, klik <strong>Simpan</strong>. Satu saja baris salah, tidak ada yang disimpan.</li>
       </ol>
@@ -89,11 +89,12 @@ async function kirim(simpan) {
       <template v-if="hasil">
         <Message :severity="hasil.galat ? 'warn' : 'success'" :closable="false">
           {{ hasil.valid }} baris valid<template v-if="hasil.galat">, <strong>{{ hasil.galat }} bermasalah</strong>. Perbaiki di Excel lalu periksa lagi.</template><template v-else>. Siap disimpan.</template>
+          <template v-if="hasil.dilewati"> {{ hasil.dilewati }} baris contoh dilewati.</template>
         </Message>
         <div class="tabel">
           <table>
             <thead>
-              <tr><th>Baris</th><th>Nama</th><th>Kategori</th><th>Satuan</th><th class="r">Stok</th><th class="r">Harga beli</th><th class="r">Harga jual</th><th>Status</th></tr>
+              <tr><th>Baris</th><th>Nama</th><th>Kategori</th><th>Satuan</th><th>Satuan besar</th><th class="r">Stok</th><th class="r">Harga beli</th><th class="r">Harga jual</th><th>Status</th></tr>
             </thead>
             <tbody>
               <tr v-for="b in hasil.baris" :key="b.no" :class="{ salah: b.galat.length }">
@@ -101,6 +102,7 @@ async function kirim(simpan) {
                 <td>{{ b.nama }}<small v-if="b.kode" class="muted"> · {{ b.kode }}</small></td>
                 <td>{{ b.kategori }}</td>
                 <td>{{ b.satuan }}</td>
+                <td>{{ b.satuan_besar || '-' }}</td>
                 <td class="r num">{{ b.stok === '' ? '-' : qty(Number(b.stok)) }}</td>
                 <td class="r num">{{ b.harga_beli === '' ? '-' : rp(Number(b.harga_beli)) }}</td>
                 <td class="r num">{{ b.harga_jual === '' ? '-' : rp(Number(b.harga_jual)) }}</td>
