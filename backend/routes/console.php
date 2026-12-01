@@ -1,8 +1,7 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+// Dijalankan lewat cron `schedule:run`. call() (bukan command()) karena shared hosting sering mematikan proc_open.
+Schedule::call(fn () => Artisan::call('db:backup'))->name('backup-harian')->dailyAt('23:30');

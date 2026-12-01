@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AkuntansiController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\BackupController;
 use App\Http\Controllers\Api\CariController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ImporSparepartController;
@@ -117,6 +118,7 @@ Route::middleware(['auth:sanctum', 'aktif'])->group(function () {
             Route::get('laba-rugi', [AkuntansiController::class, 'labaRugi']);
             Route::get('neraca', [AkuntansiController::class, 'neraca']);
         });
+        Route::get('backup', BackupController::class)->middleware('throttle:6,1');
         Route::get('pengaturan', [PengaturanController::class, 'show']);
         Route::put('pengaturan', [PengaturanController::class, 'update']);
     });

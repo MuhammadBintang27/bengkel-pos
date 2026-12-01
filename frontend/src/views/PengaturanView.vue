@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
-import { errMsg, fieldErrors, get, put } from '@/api/http'
+import { errMsg, fieldErrors, get, http, put } from '@/api/http'
 import BIcon from '@/components/BIcon.vue'
 import CardSkeleton from '@/components/CardSkeleton.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -95,6 +95,23 @@ async function simpan() {
     toast.add({ severity: 'error', summary: 'Gagal menyimpan', detail: Object.values(errors.value)[0] || errMsg(e), life: 5000 })
   } finally {
     saving.value = false
+  }
+}
+
+const mengunduh = ref(false)
+async function unduhBackup() {
+  mengunduh.value = true
+  try {
+    const res = await http.get('/backup', { responseType: 'blob' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(res.data)
+    a.download = `bengkel-${new Date().toISOString().slice(0, 10)}.sql.gz`
+    a.click()
+    URL.revokeObjectURL(a.href)
+  } catch {
+    toast.add({ severity: 'error', summary: 'Backup gagal', detail: 'Coba lagi sebentar. Bila tetap gagal, hubungi teknisi.', life: 6000 })
+  } finally {
+    mengunduh.value = false
   }
 }
 
@@ -276,6 +293,19 @@ function pilihLogo(e) {
           <label for="telp">Telepon / WhatsApp</label>
           <InputText id="telp" v-model="form.telepon" maxlength="30" inputmode="tel" fluid />
         </div>
+      </section>
+
+      <!-- Backup -->
+      <section class="panel card">
+        <header class="card-head">
+          <span class="card-ico"><BIcon name="master" /></span>
+          <div>
+            <h2>Backup Data</h2>
+            <p class="muted">Simpan salinan data di luar komputer ini atau server.</p>
+          </div>
+        </header>
+        <Button label="Unduh backup sekarang" icon="pi pi-download" outlined :loading="mengunduh" @click="unduhBackup" />
+        <small class="hint">Berisi data pelanggan dan keuangan. Simpan di tempat yang aman.</small>
       </section>
 
       <!-- Nota -->
