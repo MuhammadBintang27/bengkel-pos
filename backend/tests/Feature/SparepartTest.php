@@ -77,8 +77,9 @@ class SparepartTest extends TestCase
 
     public function test_kode_kosong_dibuatkan_otomatis(): void
     {
-        $this->actingAs($this->owner)->postJson('/api/sparepart', $this->body(['kode' => null]))
-            ->assertCreated()->assertJsonPath('data.kode', 'SP0001');
+        $res = $this->actingAs($this->owner)->postJson('/api/sparepart', $this->body(['kode' => null]))->assertCreated();
+        // dari id: MariaDB tidak mengulang nomor urut antar tes, jadi tidak selalu 1
+        $res->assertJsonPath('data.kode', 'SP'.str_pad((string) $res->json('data.id'), 4, '0', STR_PAD_LEFT));
     }
 
     public function test_satuan_dasar_harus_ada_dengan_isi_1(): void

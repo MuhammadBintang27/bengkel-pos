@@ -200,6 +200,9 @@ class TransaksiService
             if (! $sat) {
                 throw ValidationException::withMessages(['satuan_id' => 'Satuan ini tidak tersedia untuk barang tersebut.']);
             }
+            if ($sat->harga_jual === null) {
+                throw ValidationException::withMessages(['satuan_id' => "Harga jual {$sp->nama} ({$sat->satuan->nama}) belum diisi di cabang ini."]);
+            }
 
             $qty = round((float) $d['qty'], 2);
             $qtyDasar = round($qty * $sat->isi, 2);

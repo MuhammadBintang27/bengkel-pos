@@ -99,7 +99,7 @@ class PenjualanLangsungTest extends TestCase
 
     public function test_harga_berubah_sejak_masuk_keranjang_ditolak_tanpa_menyimpan(): void
     {
-        SparepartSatuan::where('sparepart_id', $this->busi->id)->where('satuan_id', $this->pcs)->update(['harga_jual' => 25000]);
+        SparepartSatuan::where('sparepart_id', $this->busi->id)->where('satuan_id', $this->pcs)->first()->update(['harga_jual' => 25000]);
 
         $res = $this->bayar()->assertStatus(422);
 

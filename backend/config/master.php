@@ -147,7 +147,7 @@ return [
         'sort' => 'nama',
         'withCount' => ['spareparts'],
         'fields' => [
-            ['key' => 'nama', 'label' => 'Nama / kode rak', 'type' => 'text', 'rules' => ['required', 'string', 'max:40', 'unique:raks,nama,{id}'], 'table' => true, 'placeholder' => 'A1, B2, Lemari Oli'],
+            ['key' => 'nama', 'label' => 'Nama / kode rak', 'type' => 'text', 'rules' => ['required', 'string', 'max:40', 'unique:raks,nama,{id},id,cabang_id,{cabang}'], 'table' => true, 'placeholder' => 'A1, B2, Lemari Oli'],
             ['key' => 'keterangan', 'label' => 'Keterangan', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:255'], 'table' => true, 'placeholder' => 'Mis. Rak oli dekat pintu'],
         ],
         'extraColumns' => [['key' => 'spareparts_count', 'label' => 'Jumlah barang', 'type' => 'number']],

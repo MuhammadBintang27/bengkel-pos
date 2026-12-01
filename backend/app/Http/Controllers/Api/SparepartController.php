@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Cabang;
 use App\Models\Rak;
 use App\Models\Sparepart;
 use App\Models\SparepartSatuan;
@@ -50,7 +51,7 @@ class SparepartController extends Controller
         $arah = $r->query('order') === 'desc' ? 'desc' : 'asc';
         if ($r->query('sort') === 'rak') {
             // Urut menurut nama rak (subquery, supaya kolom lain tidak ambigu); nama barang sebagai urutan kedua di dalam rak.
-            $q->orderBy(Rak::select('nama')->whereColumn('raks.id', 'spareparts.rak_id'), $arah)->orderBy('nama');
+            $q->orderBy(Rak::select('nama')->whereColumn('raks.id', 'sparepart_cabangs.rak_id'), $arah)->orderBy('nama');
         } else {
             $sort = in_array($r->query('sort'), ['nama', 'kode', 'stok', 'hpp', 'created_at'], true) ? $r->query('sort') : 'nama';
             $q->orderBy($sort, $arah);
@@ -105,6 +106,8 @@ class SparepartController extends Controller
         $sp = Sparepart::findOrFail($id);
         $data = $this->validasi($r, $sp);
 
+        $this->pastikanBolehUbahDaftar($sp, $data);
+
         if ((int) $data['satuan_dasar_id'] !== $sp->satuan_dasar_id && StokMutasi::where('sparepart_id', $sp->id)->exists()) {
             throw ValidationException::withMessages(['satuan_dasar_id' => 'Satuan dasar tidak bisa diubah karena sparepart ini sudah punya riwayat stok.']);
         }
@@ -121,9 +124,31 @@ class SparepartController extends Controller
     {
         $sp = Sparepart::findOrFail($id);
         abort_if($sp->stok != 0, 422, 'Stok sparepart ini belum kosong. Kosongkan dulu lewat penyesuaian stok, atau nonaktifkan saja.');
+
+        // Daftar barang dipakai bersama: dengan lebih dari satu cabang, "hapus" hanya mematikan barang di cabang ini.
+        if (Cabang::count() > 1) {
+            $sp->forceFill(['aktif' => false])->save();
+
+            return response()->json(['message' => 'Barang dinonaktifkan di cabang ini. Cabang lain tidak terpengaruh.']);
+        }
         $sp->delete();
 
         return response()->json(['message' => 'Sparepart berhasil dihapus.']);
+    }
+
+    /** Nama, kode, dan satuan berdampak ke semua cabang: hanya cabang yang menambahkan barang itu yang boleh mengubah. */
+    private function pastikanBolehUbahDaftar(Sparepart $sp, array $data): void
+    {
+        if ($sp->cabang_pembuat_id === null || (int) $sp->cabang_pembuat_id === Cabang::aktifId()) {
+            return;
+        }
+        $teks = fn ($v) => (string) $v;
+        $berubah = collect(['kode', 'part_number', 'nama', 'kategori_id', 'merk', 'kompatibel', 'satuan_dasar_id'])
+            ->contains(fn ($k) => array_key_exists($k, $data) && ! ($k === 'kode' && $data[$k] === null) && $teks($data[$k]) !== $teks($sp->$k));
+        $bentuk = fn ($satuans) => collect($satuans)->map(fn ($s) => [(int) $s['satuan_id'], (float) $s['isi'], (string) ($s['barcode'] ?? '')])->sortBy(0)->values()->all();
+        if ($berubah || $bentuk($data['satuans']) !== $bentuk($sp->satuans()->get()->toArray())) {
+            throw ValidationException::withMessages(['nama' => 'Nama, kode, kategori, dan satuan barang ini hanya bisa diubah oleh cabang yang menambahkannya. Di sini Anda bisa mengubah harga, stok minimum, rak, dan status aktif.']);
+        }
     }
 
     private function validasi(Request $r, ?Sparepart $sp): array
@@ -136,7 +161,7 @@ class SparepartController extends Controller
             'kategori_id' => ['required', 'exists:kategori_spareparts,id'],
             'merk' => ['nullable', 'string', 'max:60'],
             'kompatibel' => ['nullable', 'string', 'max:255'],
-            'rak_id' => ['nullable', 'exists:raks,id'],
+            'rak_id' => ['nullable', Rule::exists('raks', 'id')->where('cabang_id', Cabang::aktifId())],
             'satuan_dasar_id' => ['required', 'exists:satuans,id'],
             'stok_min' => ['required', 'numeric', 'min:0', 'max:9999999'],
             'aktif' => ['boolean'],

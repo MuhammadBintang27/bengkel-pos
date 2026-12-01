@@ -38,7 +38,7 @@ class StokController extends Controller
 
         $arah = $r->query('order') === 'desc' ? 'desc' : 'asc';
         if ($r->query('sort') === 'rak') {
-            $q->orderBy(\App\Models\Rak::select('nama')->whereColumn('raks.id', 'spareparts.rak_id'), $arah)->orderBy('nama');
+            $q->orderBy(\App\Models\Rak::select('nama')->whereColumn('raks.id', 'sparepart_cabangs.rak_id'), $arah)->orderBy('nama');
         } else {
             $q->orderBy(in_array($r->query('sort'), ['nama', 'kode', 'stok'], true) ? $r->query('sort') : 'nama', $arah);
         }
@@ -55,7 +55,8 @@ class StokController extends Controller
     /** Ringkasan seluruh barang aktif (tidak ikut filter): untuk kartu di atas tabel. */
     private function ringkasan(bool $owner): array
     {
-        $a = DB::table('spareparts')->whereNull('deleted_at')->where('aktif', true)->selectRaw(
+        $a = DB::table('spareparts')->join('sparepart_cabangs', 'sparepart_cabangs.sparepart_id', '=', 'spareparts.id')
+            ->where('sparepart_cabangs.cabang_id', \App\Models\Cabang::aktifId())->whereNull('deleted_at')->where('aktif', true)->selectRaw(
             'count(*) as jenis,
              sum(case when stok > 0 and stok_min > 0 and stok <= stok_min then 1 else 0 end) as menipis,
              sum(case when stok <= 0 then 1 else 0 end) as habis,

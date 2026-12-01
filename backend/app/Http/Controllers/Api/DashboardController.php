@@ -16,7 +16,7 @@ class DashboardController extends Controller
             'omzet_hari_ini' => (int) (clone $hariIni)->sum('total'),
             'transaksi_hari_ini' => (clone $hariIni)->count(),
             'transaksi_terbuka' => DB::table('transaksis')->whereIn('status', ['antri', 'dikerjakan', 'selesai'])->count(),
-            'stok_menipis' => DB::table('spareparts')->whereNull('deleted_at')->where('aktif', true)
+            'stok_menipis' => \App\Models\Sparepart::where('aktif', true)
                 ->where('stok_min', '>', 0)->whereColumn('stok', '<=', 'stok_min')->count(),
             'tempo_jatuh' => DB::table('pembelians')->where('status', 'diterima')->where('status_bayar', 'tempo')
                 ->whereNull('dibayar_at')->whereDate('jatuh_tempo', '<=', today()->addDays(7))->count(),

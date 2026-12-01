@@ -208,7 +208,7 @@ class MasterController extends Controller
     {
         $rules = [];
         foreach ($c['fields'] as $f) {
-            $rule = array_map(fn ($x) => is_string($x) ? str_replace('{id}', $id ?? 'NULL', $x) : $x, $f['rules']);
+            $rule = array_map(fn ($x) => is_string($x) ? str_replace(['{id}', '{cabang}'], [$id ?? 'NULL', \App\Models\Cabang::aktifId()], $x) : $x, $f['rules']);
             if ($f['type'] === 'password' && ! $id) {
                 array_unshift($rule, 'required');
             }

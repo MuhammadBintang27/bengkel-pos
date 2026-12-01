@@ -51,9 +51,13 @@ class CabangFondasiTest extends TestCase
         $awal = $hitung();
         $migrasi = require database_path('migrations/2026_12_01_110000_buat_cabang.php');
 
+        $stok = require database_path('migrations/2026_12_01_120000_stok_dan_harga_per_cabang.php');
+
+        $stok->down();
         $migrasi->down();
         $this->assertSame($awal, $hitung());
         $migrasi->up();
+        $stok->up();
 
         $this->assertSame($awal, $hitung());
         $this->assertSame(0, DB::table('transaksis')->whereNull('cabang_id')->count());
