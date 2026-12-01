@@ -1,4 +1,5 @@
 node_modules/
 src-tauri/target/
+alat-lisensi/target/
 src-tauri/sumber/
 src-tauri/gen/

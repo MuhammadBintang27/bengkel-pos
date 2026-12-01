@@ -16,6 +16,7 @@ use tauri::{
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
+mod lisensi;
 mod mesin;
 use mesin::Mesin;
 
@@ -64,8 +65,12 @@ impl Bersama {
 }
 
 // Penjaga: menyalakan ulang proses yang mati dan membuat backup harian.
-fn jaga(sh: Bagi) {
+fn jaga(app: AppHandle, sh: Bagi) {
     sh.nyalakan(None);
+    let siap = sh.status.lock().unwrap().tahap == "siap";
+    if siap && sh.dengan(|m| m.keadaan_lisensi()).is_ok_and(|k| !k.aktif) {
+        buka_lisensi(&app);
+    }
     loop {
         thread::sleep(Duration::from_secs(30));
         if sh.status.lock().unwrap().tahap != "siap" {
@@ -208,6 +213,24 @@ async fn buka_jendela_backup(app: AppHandle) {
     buka_backup(&app);
 }
 
+#[derive(Serialize)]
+struct InfoLisensi {
+    perangkat: String,
+    keadaan: lisensi::Keadaan,
+}
+
+#[tauri::command]
+async fn info_lisensi(sh: State<'_, Bagi>) -> Result<InfoLisensi, String> {
+    sh.dengan(|m| Ok(InfoLisensi { perangkat: m.perangkat.clone(), keadaan: m.keadaan_lisensi()? }))
+}
+
+#[tauri::command]
+async fn aktifkan(app: AppHandle, sh: State<'_, Bagi>, kode: String) -> Result<String, String> {
+    let k = sh.dengan(|m| m.aktifkan(&kode))?;
+    muat_ulang_utama(&app);
+    Ok(k.pesan)
+}
+
 // ---- jendela dan tray ----
 
 fn tampilkan_utama(app: &AppHandle) {
@@ -227,6 +250,18 @@ fn muat_ulang_utama(app: &AppHandle) {
     }
 }
 
+fn buka_lisensi(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("lisensi") {
+        let _ = w.show();
+        let _ = w.set_focus();
+        return;
+    }
+    let _ = WebviewWindowBuilder::new(app, "lisensi", WebviewUrl::App("lisensi.html".into()))
+        .title("Lisensi")
+        .inner_size(560.0, 600.0)
+        .build();
+}
+
 fn buka_backup(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("backup") {
         let _ = w.show();
@@ -242,9 +277,10 @@ fn buka_backup(app: &AppHandle) {
 fn pasang_tray(app: &AppHandle) -> tauri::Result<()> {
     let buka = MenuItem::with_id(app, "buka", "Buka Aplikasi Bengkel", true, None::<&str>)?;
     let backup = MenuItem::with_id(app, "backup", "Backup dan pulihkan...", true, None::<&str>)?;
+    let lisensi = MenuItem::with_id(app, "lisensi", "Lisensi...", true, None::<&str>)?;
     // HP mekanik ikut berhenti, jadi tulisannya dibuat jelas
     let keluar = MenuItem::with_id(app, "keluar", "Matikan server dan keluar", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&buka, &backup, &keluar])?;
+    let menu = Menu::with_items(app, &[&buka, &backup, &lisensi, &keluar])?;
     TrayIconBuilder::new()
         .icon(app.default_window_icon().unwrap().clone())
         .tooltip("Aplikasi Bengkel")
@@ -252,6 +288,7 @@ fn pasang_tray(app: &AppHandle) -> tauri::Result<()> {
         .on_menu_event(|app, event| match event.id.as_ref() {
             "buka" => tampilkan_utama(app),
             "backup" => buka_backup(app),
+            "lisensi" => buka_lisensi(app),
             "keluar" => {
                 let app = app.clone();
                 // di thread sendiri supaya menu tidak macet selama backup terakhir
@@ -298,7 +335,9 @@ fn main() {
             pilih_folder_luar,
             pulihkan,
             buka_folder_backup,
-            buka_jendela_backup
+            buka_jendela_backup,
+            info_lisensi,
+            aktifkan
         ])
         .on_window_event(|window, event| {
             // menutup jendela utama hanya menyembunyikannya, supaya HP mekanik tetap tersambung
@@ -335,7 +374,8 @@ fn main() {
                 .build()?;
 
             pasang_tray(app.handle())?;
-            thread::spawn(move || jaga(sh));
+            let pegangan = app.handle().clone();
+            thread::spawn(move || jaga(pegangan, sh));
             Ok(())
         })
         .run(tauri::generate_context!())

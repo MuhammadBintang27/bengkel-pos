@@ -17,6 +17,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'role' => \App\Http\Middleware\Role::class,
             'aktif' => \App\Http\Middleware\AkunAktif::class,
+            'lisensi' => \App\Http\Middleware\Lisensi::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

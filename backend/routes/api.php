@@ -35,7 +35,7 @@ Route::middleware(['auth:sanctum', 'aktif'])->group(function () {
         Route::get('papan', PapanController::class);
         Route::get('laporan/kas', KasController::class);
         Route::get('kendaraan/{id}/riwayat', RiwayatController::class)->whereNumber('id');
-        Route::post('penjualan', [PenjualanController::class, 'store']);
+        Route::post('penjualan', [PenjualanController::class, 'store'])->middleware('lisensi');
 
         Route::get('cari/sparepart', [CariController::class, 'sparepart']);
         Route::get('cari/kategori', [CariController::class, 'kategori']);
@@ -47,7 +47,7 @@ Route::middleware(['auth:sanctum', 'aktif'])->group(function () {
         // Penerimaan barang dari supplier dan stok (batal penerimaan dan penyesuaian stok khusus owner, di bawah)
         Route::prefix('pembelian')->group(function () {
             Route::get('/', [PembelianController::class, 'index']);
-            Route::post('/', [PembelianController::class, 'store']);
+            Route::post('/', [PembelianController::class, 'store'])->middleware('lisensi');
             Route::get('{id}', [PembelianController::class, 'show'])->whereNumber('id');
             Route::put('{id}', [PembelianController::class, 'update'])->whereNumber('id');
             Route::delete('{id}', [PembelianController::class, 'destroy'])->whereNumber('id');
@@ -59,7 +59,7 @@ Route::middleware(['auth:sanctum', 'aktif'])->group(function () {
 
         Route::prefix('transaksi')->group(function () {
             Route::get('/', [TransaksiController::class, 'index']);
-            Route::post('/', [TransaksiController::class, 'store']);
+            Route::post('/', [TransaksiController::class, 'store'])->middleware('lisensi');
             Route::get('{id}', [TransaksiController::class, 'show'])->whereNumber('id');
             Route::put('{id}', [TransaksiController::class, 'update'])->whereNumber('id');
             Route::post('{id}/jasa', [TransaksiController::class, 'tambahJasa']);

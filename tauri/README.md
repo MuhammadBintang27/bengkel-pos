@@ -25,7 +25,37 @@ npm run build
 
 Hasil: `src-tauri/target/release/bundle/nsis/*.exe`.
 
-Sebelum merilis versi baru, naikkan `version` di `src-tauri/tauri.conf.json` dan `Cargo.toml`, lalu jalankan tes (`npm run siapkan`, lalu `npm test`). Tes memakai folder sementara, tetapi port 3308 dan 8090 harus kosong (tutup aplikasinya).
+Sebelum merilis versi baru, naikkan `version` di `src-tauri/tauri.conf.json` dan `Cargo.toml`, lalu jalankan tes (`.\siapkan.ps1 -UntukTes`, lalu `npm test`). Tes memakai folder sementara, tetapi port 3308 dan 8090 harus kosong (tutup aplikasinya).
+
+## Lisensi
+
+Installer bisa disalin siapa saja, tetapi transaksi baru terkunci setelah masa coba bila perangkatnya tidak punya lisensi.
+
+**Sekali saja, sebelum build pertama:**
+
+```
+cd tauri\alat-lisensi
+cargo run --release -- buat-kunci
+```
+
+Kunci rahasia tersimpan di `%USERPROFILE%\.bengkel-lisensi\rahasia.key`. **Salin ke tempat aman dan jangan pernah di-commit atau dikirim.** Kunci publik ditulis ke `src-tauri/lisensi.pub`; commit file itu.
+
+**Untuk tiap klien:** minta kode perangkat (tray > **Lisensi...**), lalu:
+
+```
+cargo run --release -- buat "Bengkel Maju Jaya" 7F3A-91C2-4B8E-0D11
+```
+
+Tambahan opsional: `--berlaku-sampai 2027-12-31` dan `--update-sampai 2027-12-31`. Kirim kode hasilnya; klien menempelkannya di jendela Lisensi. Semua lisensi tercatat di `daftar-lisensi.jsonl` di folder kunci.
+
+| Keadaan | Akibat |
+|---|---|
+| Lisensi sah | Semua terbuka |
+| Tanpa lisensi, 14 hari pertama | Semua terbuka (masa coba) |
+| Data lama dipulihkan di perangkat baru | 7 hari untuk meminta lisensi baru |
+| Masa coba habis atau lisensi tidak sah | Transaksi, penjualan, dan penerimaan **baru** ditolak. Melihat data, melunasi yang sudah terbuka, dan backup tetap bisa |
+
+Ganti laptop atau motherboard: buat lisensi baru untuk kode barunya. Lisensi lama tidak bisa dicabut dari jauh. Batasan: ini mencegah penyalinan biasa; orang yang paham dan punya akses admin bisa mengubah kode PHP, atau menghapus folder data lalu memulihkan backup untuk mendapat tenggang baru.
 
 ## Pemasangan di klien
 
@@ -60,5 +90,4 @@ Laptop baru: pasang, pada layar pertama pilih **Saya punya file backup**, pulihk
 - Satu laptop, satu bengkel, tanpa cabang.
 - Satu akun Windows: data dibuat oleh akun yang pertama membuka aplikasi.
 - Akun Windows lain di laptop itu bisa membaca folder data.
-- Belum ada lisensi: installer bisa dipasang di laptop mana pun.
 - Bila penyesuaian database saat update gagal, pasang lagi installer versi lama lalu pulihkan backup `sebelum-update`.

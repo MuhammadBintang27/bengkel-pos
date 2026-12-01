@@ -3,7 +3,8 @@
 param(
   [string]$MariaDB = 'D:\Dev\mariadb-11.4',
   [string]$Php = 'C:\xampp\php',
-  [string]$Apache = 'C:\xampp\apache'
+  [string]$Apache = 'C:\xampp\apache',
+  [switch]$UntukTes # boleh tanpa kunci lisensi; installer yang dibuat begini tidak bisa diaktifkan
 )
 $ErrorActionPreference = 'Stop'
 $akar = Split-Path -Parent $PSScriptRoot
@@ -11,6 +12,9 @@ $sumber = Join-Path $PSScriptRoot 'src-tauri\sumber'
 
 foreach ($f in "$MariaDB\bin\mariadbd.exe", "$Php\php8apache2_4.dll", "$Apache\bin\httpd.exe") {
   if (-not (Test-Path $f)) { throw "Tidak ditemukan: $f. Atur lewat parameter -MariaDB, -Php, atau -Apache." }
+}
+if (-not $UntukTes -and (Get-Content -Raw "$PSScriptRoot\src-tauri\lisensi.pub") -notmatch '^[0-9a-f]{64}\s*$') {
+  throw 'Kunci lisensi belum dibuat. Sekali saja: cd alat-lisensi; cargo run --release -- buat-kunci'
 }
 if (Test-Path $sumber) { Remove-Item -Recurse -Force $sumber }
 New-Item -ItemType Directory -Force "$sumber\app", "$sumber\php\ext", "$sumber\apache\bin", "$sumber\apache\modules", "$sumber\apache\conf", "$sumber\mariadb\bin" | Out-Null

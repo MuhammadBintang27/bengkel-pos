@@ -18,6 +18,9 @@ return [
     // Dipakai seeder saat instalasi baru: motor, mobil, atau keduanya. Setelah itu diubah di menu Pengaturan.
     'jenis_bengkel' => env('JENIS_BENGKEL', 'motor'),
 
+    // Diisi aplikasi desktop bila masa coba habis dan belum ada lisensi: transaksi baru ditolak.
+    'lisensi_terkunci' => (bool) env('LISENSI_TERKUNCI', false),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

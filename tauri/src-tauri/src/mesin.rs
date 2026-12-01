@@ -15,6 +15,8 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use flate2::{read::GzDecoder, write::GzEncoder, Compression};
 use serde::{Deserialize, Serialize};
 
+use crate::lisensi::{self, Keadaan};
+
 pub const PORT_DB: u16 = 3308; // bukan 3306/3307 supaya tidak bentrok dengan XAMPP atau POS Warkop di PC yang sama
 pub const PORT: u16 = 8090; // sama dengan aturan firewall di installer.nsh
 const DB: &str = "bengkel";
@@ -29,6 +31,8 @@ pub struct Config {
     pub backup_luar: String,   // folder di flashdisk atau Google Drive; kosong = belum diatur
     pub luar_terakhir: String, // waktu salinan luar terakhir yang berhasil
     pub luar_galat: String,
+    pub dipasang: Option<chrono::NaiveDate>,  // awal masa coba
+    pub hari_terakhir: Option<chrono::NaiveDate>, // jam laptop yang dimundurkan tidak memperpanjang masa coba
 }
 
 pub fn baca_config(data: &Path) -> Result<Config, String> {
@@ -46,6 +50,9 @@ pub struct Mesin {
     pub config: Config,
     db: Option<Child>,
     web: Option<Child>,
+    pub publik: [u8; 32],
+    pub perangkat: String,
+    terkunci: bool, // keadaan yang sedang dipakai server web
 }
 
 impl Mesin {
@@ -66,7 +73,16 @@ impl Mesin {
         if config.zona.is_empty() {
             config.zona = "Asia/Jakarta".into(); // ganti di config.json untuk WITA (Asia/Makassar) atau WIT (Asia/Jayapura)
         }
-        let m = Mesin { res: res.into(), data: data.into(), config, db: None, web: None };
+        let m = Mesin {
+            res: res.into(),
+            data: data.into(),
+            config,
+            db: None,
+            web: None,
+            publik: kunci_publik(),
+            perangkat: lisensi::kode_perangkat()?,
+            terkunci: false,
+        };
         m.simpan_config()?;
         Ok(m)
     }
@@ -113,10 +129,51 @@ impl Mesin {
             self.matikan_web();
             self.nyalakan_db()?;
         }
-        if !hidup(&mut self.web) {
+        // server web dinyalakan ulang bila mati, atau bila masa coba/lisensi baru saja habis
+        if !hidup(&mut self.web) || self.keadaan_lisensi()?.terkunci != self.terkunci {
             self.nyalakan_web()?;
         }
         Ok(())
+    }
+
+    // ---- lisensi ----
+
+    fn tanggal_build(&self) -> Result<chrono::NaiveDate, String> {
+        let t = fs::read_to_string(self.res.join("app").join("build.txt")).map_err(|e| format!("build.txt: {e}"))?;
+        chrono::NaiveDate::parse_from_str(t.get(..8).unwrap_or_default(), "%Y%m%d").map_err(|_| "build.txt tidak berisi tanggal".into())
+    }
+
+    pub fn keadaan_lisensi(&mut self) -> Result<Keadaan, String> {
+        let sekarang = chrono::Local::now().date_naive();
+        let hari_ini = self.config.hari_terakhir.map_or(sekarang, |t| t.max(sekarang));
+        let pasang = *self.config.dipasang.get_or_insert(hari_ini);
+        if self.config.hari_terakhir != Some(hari_ini) {
+            self.config.hari_terakhir = Some(hari_ini);
+            self.simpan_config()?;
+        }
+        let lisensi = match fs::read_to_string(self.data.join("lisensi.txt")) {
+            Ok(t) => Some(lisensi::periksa(&t, &self.publik, &self.perangkat, hari_ini, self.tanggal_build()?)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => Some(Err(format!("File lisensi tidak bisa dibaca: {e}."))),
+        };
+        // transaksi yang lebih tua dari pemasangan = data dipulihkan dari perangkat lain
+        let data_lama = self.sql(DB, "SELECT COALESCE(DATEDIFF(CURDATE(), MIN(created_at)), 0) FROM transaksis")
+            .ok()
+            .and_then(|s| s.parse::<i64>().ok())
+            .is_some_and(|umur| umur > (sekarang - pasang).num_days() + 1);
+        Ok(lisensi::keadaan(lisensi, hari_ini, pasang, data_lama))
+    }
+
+    // Kode yang tidak sah ditolak tanpa menimpa lisensi yang sedang terpasang.
+    pub fn aktifkan(&mut self, kode: &str) -> Result<Keadaan, String> {
+        let hari_ini = chrono::Local::now().date_naive();
+        lisensi::periksa(kode, &self.publik, &self.perangkat, hari_ini, self.tanggal_build()?)?;
+        fs::write(self.data.join("lisensi.txt"), kode.trim()).map_err(|e| format!("Lisensi tidak bisa disimpan: {e}"))?;
+        let k = self.keadaan_lisensi()?;
+        if hidup(&mut self.web) {
+            self.nyalakan_web()?;
+        }
+        Ok(k)
     }
 
     pub fn matikan(&mut self) {
@@ -309,6 +366,7 @@ impl Mesin {
 
     // Semua pengaturan Laravel lewat variabel lingkungan; tidak ada file .env di instalasi klien.
     fn lingkungan(&self, c: &mut Command) {
+        c.env("LISENSI_TERKUNCI", if self.terkunci { "true" } else { "false" });
         let data = |p: &str| miring(&self.data.join(p));
         let path = std::env::var("PATH").unwrap_or_default();
         c.env("PATH", format!("{};{path}", self.res.join("php").display()))
@@ -383,6 +441,7 @@ impl Mesin {
         if TcpStream::connect(("127.0.0.1", PORT)).is_ok() {
             return Err(format!("Port {PORT} sedang dipakai program lain. Nyalakan ulang komputer."));
         }
+        self.terkunci = self.keadaan_lisensi()?.terkunci;
         self.bersihkan_cache()?;
         for a in [["package:discover"], ["config:cache"], ["route:cache"]] {
             self.artisan(&a, &[])?;
@@ -429,6 +488,18 @@ impl Mesin {
             let _ = w.wait();
         }
     }
+}
+
+// Ditanam saat build dari lisensi.pub. Belum diisi = tidak ada lisensi yang sah.
+fn kunci_publik() -> [u8; 32] {
+    let t = include_str!("../lisensi.pub").trim();
+    let mut k = [0u8; 32];
+    if t.len() == 64 {
+        for (i, b) in k.iter_mut().enumerate() {
+            *b = t.get(i * 2..i * 2 + 2).and_then(|h| u8::from_str_radix(h, 16).ok()).unwrap_or(0);
+        }
+    }
+    k
 }
 
 pub fn daftar_backup(dir: &Path) -> Vec<String> {
@@ -570,6 +641,31 @@ mod tes {
 
     // Login seperti browser di HP: lewat alamat tertentu, dengan cookie CSRF dan session.
     fn login(host: &str) -> u16 {
+        masuk(host).0
+    }
+
+    // Mencoba membuat transaksi sebagai owner; dipakai memeriksa kunci lisensi.
+    fn buat_transaksi() -> u16 {
+        let (status, agen, kue, token) = masuk("127.0.0.1");
+        assert_eq!(status, 200);
+        let asal = format!("http://127.0.0.1:{PORT}");
+        let hasil = agen
+            .post(&format!("{asal}/api/transaksi"))
+            .set("Referer", &format!("{asal}/"))
+            .set("Accept", "application/json")
+            .set("Content-Type", "application/json")
+            .set("Cookie", &kue)
+            .set("X-XSRF-TOKEN", &token)
+            .send_string(r#"{"jenis":"servis","plat":"B1234XYZ"}"#);
+        match hasil {
+            Ok(r) => r.status(),
+            Err(ureq::Error::Status(k, _)) => k,
+            Err(e) => panic!("{e}"),
+        }
+    }
+
+    // (status login, agen, cookie sesudah login, token CSRF)
+    fn masuk(host: &str) -> (u16, ureq::Agent, String, String) {
         let asal = format!("http://{host}:{PORT}");
         let agen = ureq::AgentBuilder::new().timeout(Duration::from_secs(20)).build();
         let r = agen.get(&format!("{asal}/sanctum/csrf-cookie")).set("Referer", &format!("{asal}/")).call().expect("csrf");
@@ -584,8 +680,12 @@ mod tes {
             .set("X-XSRF-TOKEN", &token)
             .send_string(r#"{"username":"owner","password":"owner123"}"#);
         match hasil {
-            Ok(r) => r.status(),
-            Err(ureq::Error::Status(k, _)) => k,
+            Ok(r) => {
+                let baru: Vec<String> = r.all("set-cookie").iter().map(|c| c.split(';').next().unwrap().to_string()).collect();
+                let token = baru.iter().find_map(|c| c.strip_prefix("XSRF-TOKEN=")).expect("XSRF-TOKEN").replace("%3D", "=");
+                (r.status(), agen, baru.join("; "), token)
+            }
+            Err(ureq::Error::Status(k, _)) => (k, agen, String::new(), String::new()),
             Err(e) => panic!("{e}"),
         }
     }
@@ -672,6 +772,23 @@ mod tes {
         assert_eq!(nama(&baru), "Sebelum");
         assert_eq!(login("127.0.0.1"), 200);
         println!("pulihkan di laptop baru: ok");
+
+        // lisensi: masa coba habis mengunci transaksi baru, kode sah membukanya
+        assert_eq!(buat_transaksi(), 201, "masih masa coba");
+        baru.config.dipasang = Some(chrono::Local::now().date_naive() - chrono::Duration::days(30));
+        baru.periksa().unwrap();
+        assert_eq!(buat_transaksi(), 403, "masa coba habis");
+        assert_eq!(login("127.0.0.1"), 200, "data tetap bisa dibuka");
+        baru.cadangkan("manual").expect("backup tetap bisa");
+        let rahasia = [9u8; 32];
+        baru.publik = ed25519_dalek::SigningKey::from_bytes(&rahasia).verifying_key().to_bytes();
+        let mut l = lisensi::Lisensi { bengkel: "Uji".into(), perangkat: "0000-0000-0000-0000".into(), berlaku_sampai: None, update_sampai: None, dibuat: chrono::Local::now().date_naive() };
+        assert!(baru.aktifkan(&lisensi::tandatangani(&l, &rahasia)).is_err(), "lisensi perangkat lain");
+        assert_eq!(buat_transaksi(), 403);
+        l.perangkat = baru.perangkat.clone();
+        assert!(baru.aktifkan(&lisensi::tandatangani(&l, &rahasia)).unwrap().aktif);
+        assert_eq!(buat_transaksi(), 201, "lisensi membuka transaksi");
+        println!("lisensi: ok");
 
         // server mati sendiri dinyalakan lagi
         baru.matikan_web();
