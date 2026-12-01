@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <title>Backup dan pulihkan</title>
+  <style>
+    body { font-family: Segoe UI, sans-serif; margin: 0; padding: 24px; background: #f4f5f7; color: #1c1917; }
+    section { background: #fff; padding: 20px; border-radius: 12px; margin-bottom: 16px; }
+    h2 { font-size: 16px; margin-top: 0; }
+    button { padding: 9px 14px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; cursor: pointer; margin-right: 8px; }
+    button.lain { background: #e5e7eb; color: #1c1917; }
+    button.bahaya { background: #b91c1c; }
+    button:disabled { opacity: .5; cursor: default; }
+    .galat { color: #b91c1c; }
+    ul { max-height: 160px; overflow: auto; font-family: Consolas, monospace; font-size: 13px; }
+    code { word-break: break-all; }
+  </style>
+</head>
+<body>
+  <p id="hasil" role="status"></p>
+
+  <section>
+    <h2>Salinan di luar laptop</h2>
+    <p>Kalau laptop rusak atau hilang, hanya salinan ini yang menyelamatkan data. Pilih folder di flashdisk atau Google Drive.</p>
+    <p id="luar"></p>
+    <button data-aksi="pilih_folder_luar">Pilih folder</button>
+  </section>
+
+  <section>
+    <h2>Backup</h2>
+    <p>Dibuat otomatis setiap hari dan saat aplikasi dimatikan lewat menu tray.</p>
+    <button data-aksi="backup_sekarang">Backup sekarang</button>
+    <button class="lain" id="buka">Buka folder</button>
+    <p id="folder"></p>
+    <ul id="daftar"></ul>
+  </section>
+
+  <section>
+    <h2>Pulihkan</h2>
+    <p>Mengganti <b>semua</b> data dengan isi file backup. Data sekarang dibackup dulu. Jangan ada yang sedang bertransaksi.</p>
+    <button class="bahaya" data-aksi="pulihkan">Pilih file dan pulihkan...</button>
+  </section>
+
+  <script>
+    const { invoke } = window.__TAURI__.core
+    const el = (id) => document.getElementById(id)
+    const tombol = document.querySelectorAll('[data-aksi]')
+
+    function tulis(id, teks, galat = false) {
+      el(id).textContent = teks
+      el(id).className = galat ? 'galat' : ''
+    }
+
+    async function muat() {
+      try {
+        const i = await invoke('info_backup')
+        if (!i.luar) tulis('luar', 'BELUM DIATUR. Data hanya tersimpan di laptop ini.', true)
+        else if (i.luar_galat) tulis('luar', `${i.luar} — GAGAL: ${i.luar_galat}. Berhasil terakhir: ${i.luar_terakhir || 'belum pernah'}`, true)
+        else tulis('luar', `${i.luar} — berhasil terakhir: ${i.luar_terakhir || 'belum pernah'}`)
+        tulis('folder', i.galat ? `Backup otomatis gagal: ${i.galat}` : i.folder, !!i.galat)
+        el('daftar').replaceChildren(...i.daftar.map((n) => Object.assign(document.createElement('li'), { textContent: n })))
+      } catch (e) {
+        tulis('luar', String(e), true)
+      }
+    }
+
+    tombol.forEach((b) =>
+      b.addEventListener('click', async () => {
+        tombol.forEach((x) => (x.disabled = true))
+        tulis('hasil', 'Mohon tunggu...')
+        try {
+          tulis('hasil', await invoke(b.dataset.aksi))
+        } catch (e) {
+          tulis('hasil', String(e), true)
+        }
+        tombol.forEach((x) => (x.disabled = false))
+        muat()
+      }),
+    )
+    el('buka').addEventListener('click', () => invoke('buka_folder_backup'))
+    muat()
+    setInterval(muat, 15000)
+  </script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "Halaman lokal aplikasi (pembuka dan backup). Halaman dari server tidak diberi akses ke perintah native.",
+  "windows": ["main", "backup"],
+  "permissions": ["core:default"]
+}

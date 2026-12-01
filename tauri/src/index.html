@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <title>Aplikasi Bengkel</title>
+  <style>
+    body { font-family: Segoe UI, sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; background: #f4f5f7; color: #1c1917; }
+    main { width: 440px; background: #fff; padding: 32px; border-radius: 12px; box-shadow: 0 4px 24px #0001; }
+    h1 { font-size: 20px; margin-top: 0; }
+    label { display: block; padding: 8px 0; }
+    button { padding: 10px 16px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; cursor: pointer; margin: 8px 8px 0 0; }
+    button.lain { background: #e5e7eb; color: #1c1917; }
+    .galat { color: #b91c1c; white-space: pre-wrap; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Aplikasi Bengkel</h1>
+    <p id="pesan" role="status">Memulai...</p>
+
+    <form id="baru" hidden>
+      <p>Pemasangan pertama. Bengkel ini melayani:</p>
+      <label><input type="radio" name="jenis" value="motor" checked> Motor</label>
+      <label><input type="radio" name="jenis" value="mobil"> Mobil</label>
+      <label><input type="radio" name="jenis" value="keduanya"> Motor dan mobil</label>
+      <p>Setelah siap, masuk dengan username <b>owner</b> dan password <b>owner123</b>, lalu <b>segera ganti password</b>.</p>
+      <button type="submit">Siapkan</button>
+      <button type="button" class="lain" data-backup>Saya punya file backup</button>
+    </form>
+
+    <div id="galat" hidden>
+      <p class="galat" id="isi-galat" role="alert"></p>
+      <button id="ulang">Coba lagi</button>
+      <button class="lain" data-backup>Backup dan pulihkan</button>
+    </div>
+  </main>
+  <script>
+    const { invoke } = window.__TAURI__.core
+    const el = (id) => document.getElementById(id)
+
+    async function pantau() {
+      const s = await invoke('status')
+      if (s.tahap === 'siap') return location.replace('http://127.0.0.1:8090/')
+      el('pesan').textContent = s.tahap === 'proses' ? s.pesan : ''
+      el('baru').hidden = s.tahap !== 'baru'
+      el('galat').hidden = s.tahap !== 'galat'
+      el('isi-galat').textContent = s.pesan
+      setTimeout(pantau, 1000)
+    }
+    el('baru').addEventListener('submit', (e) => {
+      e.preventDefault()
+      el('baru').hidden = true
+      invoke('mulai', { jenis: new FormData(e.target).get('jenis') })
+    })
+    el('ulang').addEventListener('click', () => invoke('mulai', { jenis: null }))
+    document.querySelectorAll('[data-backup]').forEach((b) => b.addEventListener('click', () => invoke('buka_jendela_backup')))
+    pantau()
+  </script>
+</body>
+</html>
