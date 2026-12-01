@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 /** Bentuk JSON detail transaksi. HPP dan komisi hanya untuk owner; kasir tidak perlu melihat laba. */
 class TransaksiDetail
 {
-    private const LOAD = ['kendaraan.pelanggan', 'pelanggan', 'user:id,nama', 'batalUser:id,nama', 'jasas.mekanik:id,nama', 'spareparts'];
+    private const LOAD = ['kendaraan.pelanggan', 'pelanggan', 'user:id,nama', 'batalUser:id,nama', 'jasas.mekaniks.mekanik:id,nama', 'spareparts'];
 
     public static function dari(Transaksi $t, Request $r): array
     {
@@ -18,7 +18,8 @@ class TransaksiDetail
         $data = $t->toArray();
         if (! $owner) {
             unset($data['total_hpp'], $data['total_komisi']);
-            $data['jasas'] = array_map(fn ($j) => array_diff_key($j, array_flip(['komisi', 'komisi_persen'])), $data['jasas']);
+            $tanpaKomisi = fn (array $x) => array_diff_key($x, ['komisi' => 1, 'komisi_persen' => 1]);
+            $data['jasas'] = array_map(fn ($j) => ['mekaniks' => array_map($tanpaKomisi, $j['mekaniks'])] + $tanpaKomisi($j), $data['jasas']);
             $data['spareparts'] = array_map(fn ($s) => array_diff_key($s, ['hpp' => 1]), $data['spareparts']);
         }
 

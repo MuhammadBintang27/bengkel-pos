@@ -123,8 +123,12 @@ class TransaksiController extends Controller
             'nama' => [$wajib, 'string', 'max:150'],
             'harga' => [$wajib, 'integer', 'min:0', 'max:100000000'],
             'diskon' => ['nullable', 'integer', 'min:0', 'max:100000000'],
-            'mekanik_id' => [$wajib, 'integer'],
-        ], ['mekanik_id.required' => 'Pilih mekanik yang mengerjakan.']);
+            // satu mekanik: mekanik_id; beberapa mekanik: daftar mekaniks beserta porsinya
+            'mekanik_id' => [$baru ? 'required_without:mekaniks' : 'sometimes', 'integer'],
+            'mekaniks' => ['sometimes', 'array', 'min:1', 'max:10'],
+            'mekaniks.*.mekanik_id' => ['required', 'integer'],
+            'mekaniks.*.porsi' => ['nullable', 'numeric', 'gt:0', 'max:100'],
+        ], ['mekanik_id.required_without' => 'Pilih mekanik yang mengerjakan.', 'mekaniks.min' => 'Pilih mekanik yang mengerjakan.']);
     }
 
     // ------------------------------------------------------------ sparepart

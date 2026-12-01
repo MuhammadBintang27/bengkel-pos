@@ -6,6 +6,7 @@ use App\Models\Mekanik;
 use App\Models\Pencairan;
 use App\Models\SaldoMutasi;
 use App\Models\Transaksi;
+use App\Models\TransaksiJasaMekanik;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +22,8 @@ class SaldoService
     /** Saat transaksi lunas: satu baris komisi per mekanik. */
     public function catatKomisi(Transaksi $t, User $user): void
     {
-        $per = $t->jasas()->where('komisi', '>', 0)->selectRaw('mekanik_id, sum(komisi) as total')->groupBy('mekanik_id')->get();
+        $per = TransaksiJasaMekanik::whereIn('transaksi_jasa_id', $t->jasas()->select('id'))->where('komisi', '>', 0)
+            ->selectRaw('mekanik_id, sum(komisi) as total')->groupBy('mekanik_id')->get();
 
         foreach ($per as $row) {
             SaldoMutasi::create([

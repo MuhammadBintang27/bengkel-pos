@@ -40,10 +40,10 @@ class LaporanController extends Controller
                 'laba_kotor' => (int) ($t->omzet - $t->hpp - $t->komisi),
             ],
             'grafik' => ['per' => $harian ? 'hari' : 'bulan', 'data' => $grafik],
-            'komisi_mekanik' => DB::table('transaksi_jasas as j')->join('transaksis as t', 't.id', '=', 'j.transaksi_id')->join('mekaniks as m', 'm.id', '=', 'j.mekanik_id')
+            'komisi_mekanik' => DB::table('transaksi_jasas as j')->join('transaksis as t', 't.id', '=', 'j.transaksi_id')->join('transaksi_jasa_mekaniks as jm', 'jm.transaksi_jasa_id', '=', 'j.id')->join('mekaniks as m', 'm.id', '=', 'jm.mekanik_id')
                 ->where('t.status', 'lunas')->whereBetween('t.lunas_at', [$dari, $sampai])
-                ->groupBy('m.id', 'm.nama')->orderByDesc(DB::raw('sum(j.komisi)'))
-                ->selectRaw('m.nama, count(*) as jasa, sum(j.komisi) as komisi')->get()
+                ->groupBy('m.id', 'm.nama')->orderByDesc(DB::raw('sum(jm.komisi)'))
+                ->selectRaw('m.nama, count(*) as jasa, sum(jm.komisi) as komisi')->get()
                 ->map(fn ($x) => ['nama' => $x->nama, 'jasa' => (int) $x->jasa, 'komisi' => (int) $x->komisi])->values(),
             'sparepart_terlaris' => $this->terlaris($dari, $sampai),
             'pembelian' => Pembelian::query()->join('suppliers as s', 's.id', '=', 'pembelians.supplier_id')

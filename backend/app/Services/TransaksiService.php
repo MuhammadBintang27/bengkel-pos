@@ -147,14 +147,13 @@ class TransaksiService
     {
         return $this->kunci($t, function (Transaksi $t) use ($d) {
             $this->pastikanServis($t);
-            $mekanik = $this->mekanikAktif($d['mekanik_id']);
             $this->pastikanDiskon($d['diskon'] ?? 0, $d['harga'], 'diskon');
 
             $row = $t->jasas()->create([
                 'jasa_id' => $d['jasa_id'] ?? null, 'nama' => $d['nama'], 'harga' => $d['harga'], 'diskon' => $d['diskon'] ?? 0,
-                'mekanik_id' => $mekanik->id, 'komisi_persen' => $mekanik->komisi_persen, 'komisi' => 0,
+                'komisi' => 0,
             ]);
-            $row->update(['komisi' => $this->komisi($row->harga - $row->diskon, $row->komisi_persen)]);
+            $this->aturMekanik($row, $this->porsiDari($d));
             $this->hitung($t);
 
             return $row->refresh();
@@ -169,15 +168,11 @@ class TransaksiService
             $diskon = $d['diskon'] ?? $row->diskon;
             $this->pastikanDiskon($diskon, $harga, 'diskon');
 
-            // Persen komisi hanya diambil ulang bila mekanik diganti; kalau tidak, snapshot lama tetap berlaku.
-            if (isset($d['mekanik_id']) && (int) $d['mekanik_id'] !== $row->mekanik_id) {
-                $mekanik = $this->mekanikAktif($d['mekanik_id']);
-                $row->mekanik_id = $mekanik->id;
-                $row->komisi_persen = $mekanik->komisi_persen;
-            }
-            $row->fill(['nama' => $d['nama'] ?? $row->nama, 'harga' => $harga, 'diskon' => $diskon]);
-            $row->komisi = $this->komisi($harga - $diskon, $row->komisi_persen);
-            $row->save();
+            $row->update(['nama' => $d['nama'] ?? $row->nama, 'harga' => $harga, 'diskon' => $diskon]);
+            // Tanpa kiriman mekanik, pembagian lama dipakai dan komisinya dihitung ulang dari harga baru.
+            $this->aturMekanik($row, isset($d['mekaniks']) || isset($d['mekanik_id'])
+                ? $this->porsiDari($d)
+                : $row->mekaniks()->pluck('porsi', 'mekanik_id')->all());
             $this->hitung($t);
 
             return $row->refresh();
@@ -335,10 +330,51 @@ class TransaksiService
         ])->save();
     }
 
-    /** Komisi = floor(dasar × persen / 100), dengan bilangan bulat agar tidak terkena galat desimal. */
-    public function komisi(int $dasar, float $persen): int
+    /** Komisi = floor(dasar × porsi% × persen%), dengan bilangan bulat agar tidak terkena galat desimal. */
+    public function komisi(int $dasar, float $persen, float $porsi = 100): int
     {
-        return intdiv(max($dasar, 0) * (int) round($persen * 100), 10000);
+        return intdiv(max($dasar, 0) * (int) round($porsi * 100) * (int) round($persen * 100), 100_000_000);
+    }
+
+    /**
+     * Input mekanik menjadi [mekanik_id => porsi]. `mekanik_id` tunggal = porsi 100. Porsi yang tidak diisi sama sekali
+     * dibagi rata (sisa pembulatan ke mekanik pertama).
+     */
+    private function porsiDari(array $d): array
+    {
+        $daftar = $d['mekaniks'] ?? [['mekanik_id' => $d['mekanik_id'], 'porsi' => 100]];
+        $ids = array_map(fn ($m) => (int) $m['mekanik_id'], $daftar);
+        if (count($ids) !== count(array_unique($ids))) {
+            throw ValidationException::withMessages(['mekaniks' => 'Mekanik yang sama dipilih dua kali.']);
+        }
+
+        $porsi = array_map(fn ($m) => isset($m['porsi']) ? (int) round($m['porsi'] * 100) : null, $daftar);
+        if (! array_filter($porsi, fn ($p) => $p !== null)) {
+            $rata = intdiv(10000, count($ids));
+            $porsi = array_fill(0, count($ids), $rata);
+            $porsi[0] += 10000 - $rata * count($ids);
+        }
+        if (in_array(null, $porsi, true) || min($porsi) <= 0 || array_sum($porsi) !== 10000) {
+            throw ValidationException::withMessages(['mekaniks' => 'Porsi tiap mekanik harus lebih dari 0 dan totalnya 100%.']);
+        }
+
+        return array_combine($ids, array_map(fn ($p) => $p / 100, $porsi));
+    }
+
+    /** Persen komisi disalin saat mekanik masuk ke baris; mekanik yang sudah ada tetap memakai salinan lamanya. */
+    private function aturMekanik(TransaksiJasa $row, array $porsi): void
+    {
+        $lama = $row->mekaniks()->get()->keyBy('mekanik_id');
+        $row->mekaniks()->whereNotIn('mekanik_id', array_keys($porsi))->delete();
+
+        $total = 0;
+        foreach ($porsi as $id => $p) {
+            $persen = $lama->has($id) ? $lama[$id]->komisi_persen : $this->mekanikAktif($id)->komisi_persen;
+            $komisi = $this->komisi($row->harga - $row->diskon, $persen, $p);
+            $row->mekaniks()->updateOrCreate(['mekanik_id' => $id], ['porsi' => $p, 'komisi_persen' => $persen, 'komisi' => $komisi]);
+            $total += $komisi;
+        }
+        $row->update(['komisi' => $total]);
     }
 
     /** Kunci baris transaksi, pastikan masih terbuka, jalankan perubahan, lalu kembalikan transaksi segar. */

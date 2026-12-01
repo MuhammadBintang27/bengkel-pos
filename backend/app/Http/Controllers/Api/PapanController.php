@@ -10,7 +10,7 @@ class PapanController extends Controller
 {
     public function __invoke()
     {
-        $dengan = ['kendaraan.pelanggan:id,nama', 'jasas.mekanik:id,nama'];
+        $dengan = ['kendaraan.pelanggan:id,nama', 'jasas.mekaniks.mekanik:id,nama'];
 
         $terbuka = Transaksi::where('jenis', 'servis')->whereIn('status', Transaksi::TERBUKA)
             ->with($dengan)->withCount(['jasas', 'spareparts'])->orderBy('created_at')->limit(200)->get();
@@ -38,7 +38,7 @@ class PapanController extends Controller
             'motor' => trim(($k?->merk ?? '').' '.($k?->tipe ?? '')) ?: null,
             'pemilik' => $k?->pelanggan?->nama,
             'keluhan' => $t->keluhan,
-            'mekanik' => $t->jasas->pluck('mekanik.nama')->filter()->unique()->values(),
+            'mekanik' => $t->jasas->flatMap->mekaniks->pluck('mekanik.nama')->filter()->unique()->values(),
             'jumlah_item' => $t->jasas_count + $t->spareparts_count,
             'total' => $t->total,
             'masuk_at' => $t->created_at,

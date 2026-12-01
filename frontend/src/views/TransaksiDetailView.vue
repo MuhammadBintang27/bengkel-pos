@@ -8,6 +8,8 @@ import BayarDialog from '@/components/BayarDialog.vue'
 import BIcon from '@/components/BIcon.vue'
 import KasirGrid from '@/components/kasir/KasirGrid.vue'
 import LengkapiMotorDialog from '@/components/LengkapiMotorDialog.vue'
+import PilihMekanik from '@/components/PilihMekanik.vue'
+import { bagiRata, porsiSah, ringkasPorsi } from '@/utils/porsi'
 import SatuanDialog from '@/components/kasir/SatuanDialog.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
@@ -95,11 +97,16 @@ async function kirim(fn, pesan) {
 }
 
 // ---------------------------------------------------------------- jasa
+const namaMekanik = (j) => j.mekaniks.map((x) => (j.mekaniks.length > 1 ? `${x.mekanik?.nama} (${fmtQty(x.porsi)}%)` : x.mekanik?.nama)).join(', ')
+const rincianKomisi = (j) =>
+  j.mekaniks.length > 1
+    ? `${rp(j.komisi)}: ` + j.mekaniks.map((x) => `${x.mekanik?.nama} ${rp(x.komisi)}`).join(', ')
+    : `${rp(j.komisi)} (${fmtQty(j.mekaniks[0]?.komisi_persen)}%)`
 const jasaInput = ref('')
 const jasaHasil = ref([])
-const jasaForm = ref({ jasa_id: null, harga: null, diskon: 0, mekanik_id: null })
+const jasaForm = ref({ jasa_id: null, harga: null, diskon: 0, mekaniks: [] })
 const jasaNama = computed(() => (typeof jasaInput.value === 'string' ? jasaInput.value.trim() : jasaInput.value?.nama || ''))
-const jasaBisa = computed(() => jasaNama.value && jasaForm.value.harga != null && jasaForm.value.mekanik_id)
+const jasaBisa = computed(() => jasaNama.value && jasaForm.value.harga != null && porsiSah(jasaForm.value.mekaniks))
 
 async function cariJasa(e) {
   try {
@@ -116,12 +123,12 @@ watch(jasaInput, (v) => {
   if (typeof v === 'string') jasaForm.value.jasa_id = null // diketik bebas: bukan dari daftar
 })
 watch(mekaniks, (m) => {
-  if (!jasaForm.value.mekanik_id && m.length === 1) jasaForm.value.mekanik_id = m[0].id
+  if (!jasaForm.value.mekaniks.length && m.length === 1) jasaForm.value.mekaniks = bagiRata([m[0].id])
 })
 
 async function tambahJasa() {
   const f = jasaForm.value
-  const ok = await kirim(() => post(`/transaksi/${id.value}/jasa`, { jasa_id: f.jasa_id, nama: jasaNama.value, harga: f.harga, diskon: f.diskon || 0, mekanik_id: f.mekanik_id }), 'Jasa ditambahkan')
+  const ok = await kirim(() => post(`/transaksi/${id.value}/jasa`, { jasa_id: f.jasa_id, nama: jasaNama.value, harga: f.harga, diskon: f.diskon || 0, mekaniks: f.mekaniks }), 'Jasa ditambahkan')
   if (ok) {
     jasaInput.value = ''
     Object.assign(f, { jasa_id: null, harga: null, diskon: 0 }) // mekanik tetap: biasanya satu mekanik mengerjakan beberapa jasa
@@ -131,11 +138,14 @@ async function tambahJasa() {
 const asli = (list, row) => orig?.[list]?.find((x) => x.id === row.id)
 function simpanJasa(row) {
   const a = asli('jasas', row)
-  if (a && a.harga === row.harga && a.diskon === row.diskon && a.mekanik_id === row.mekanik_id) return
-  kirim(() => put(`/transaksi/${id.value}/jasa/${row.id}`, { harga: row.harga ?? 0, diskon: row.diskon ?? 0, mekanik_id: row.mekanik_id }))
+  const mekaniks = ringkasPorsi(row.mekaniks)
+  if (!porsiSah(mekaniks)) return // porsi belum 100%: peringatan sudah tampil di isiannya
+  if (a && a.harga === row.harga && a.diskon === row.diskon && JSON.stringify(ringkasPorsi(a.mekaniks)) === JSON.stringify(mekaniks)) return
+  kirim(() => put(`/transaksi/${id.value}/jasa/${row.id}`, { harga: row.harga ?? 0, diskon: row.diskon ?? 0, mekaniks }))
 }
 const hapusJasa = (row) => kirim(() => del(`/transaksi/${id.value}/jasa/${row.id}`), 'Jasa dihapus')
-const opsiMekanik = (row) => (mekaniks.value.some((m) => m.id === row.mekanik_id) ? mekaniks.value : [...mekaniks.value, row.mekanik])
+// mekanik yang sudah nonaktif tetap tampil di baris yang pernah dikerjakannya
+const opsiMekanik = (row) => [...mekaniks.value, ...row.mekaniks.map((x) => x.mekanik).filter((m) => m && !mekaniks.value.some((a) => a.id === m.id))]
 
 // ---------------------------------------------------------------- sparepart
 const spInput = ref('')
@@ -308,10 +318,10 @@ const kirimBayar = async (metode, dibayar) => (await post(`/transaksi/${id.value
             <span>Jasa</span><span>Mekanik</span><span class="r">Harga</span><span class="r">Diskon</span><span class="r">Subtotal</span><span />
           </div>
           <div v-for="j in t.jasas" :key="j.id" class="tr jasa" role="row">
-            <span class="nm" data-l="Jasa">{{ j.nama }}<small v-if="auth.isOwner && j.komisi != null" class="muted"> Komisi {{ rp(j.komisi) }} ({{ fmtQty(j.komisi_persen) }}%)</small></span>
+            <span class="nm" data-l="Jasa">{{ j.nama }}<small v-if="auth.isOwner && j.komisi != null" class="muted"> Komisi {{ rincianKomisi(j) }}</small></span>
             <span data-l="Mekanik">
-              <Select v-if="edit" v-model="j.mekanik_id" :options="opsiMekanik(j)" option-label="nama" option-value="id" fluid size="small" aria-label="Mekanik" @change="simpanJasa(j)" />
-              <template v-else>{{ j.mekanik?.nama }}</template>
+              <PilihMekanik v-if="edit" v-model="j.mekaniks" :options="opsiMekanik(j)" size="small" @commit="simpanJasa(j)" />
+              <template v-else>{{ namaMekanik(j) }}</template>
             </span>
             <span class="r" data-l="Harga">
               <InputNumber v-if="edit" v-model="j.harga" mode="currency" currency="IDR" locale="id-ID" :max-fraction-digits="0" :min="0" fluid size="small" aria-label="Harga" @blur="simpanJasa(j)" @keydown.enter="$event.target.blur()" />
@@ -350,7 +360,7 @@ const kirimBayar = async (metode, dibayar) => (await post(`/transaksi/${id.value
           </div>
           <div class="field">
             <label for="mek">Mekanik</label>
-            <Select v-model="jasaForm.mekanik_id" :options="mekaniks" option-label="nama" option-value="id" input-id="mek" placeholder="Pilih" fluid />
+            <PilihMekanik v-model="jasaForm.mekaniks" :options="mekaniks" input-id="mek" />
           </div>
           <div class="field">
             <label for="hj">Harga</label>

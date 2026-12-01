@@ -3,7 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class TransaksiJasa extends Model
 {
@@ -13,7 +13,7 @@ class TransaksiJasa extends Model
 
     protected function casts(): array
     {
-        return ['harga' => 'integer', 'diskon' => 'integer', 'komisi' => 'integer', 'komisi_persen' => 'float'];
+        return ['harga' => 'integer', 'diskon' => 'integer', 'komisi' => 'integer'];
     }
 
     public function getSubtotalAttribute(): int
@@ -21,8 +21,9 @@ class TransaksiJasa extends Model
         return $this->harga - $this->diskon;
     }
 
-    public function mekanik(): BelongsTo
+    /** Mekanik yang mengerjakan; kolom komisi di baris ini = jumlah komisi mereka. */
+    public function mekaniks(): HasMany
     {
-        return $this->belongsTo(Mekanik::class)->withTrashed();
+        return $this->hasMany(TransaksiJasaMekanik::class)->orderBy('id');
     }
 }

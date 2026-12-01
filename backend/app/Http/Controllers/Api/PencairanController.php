@@ -116,7 +116,7 @@ class PencairanController extends Controller
 
     private function rincian(Mekanik $m, string $sampai): array
     {
-        $rows = $this->svc->belumCair($m->id, $sampai)->with(['transaksi:id,nomor,kendaraan_id', 'transaksi.kendaraan:id,plat', 'transaksi.jasas:id,transaksi_id,mekanik_id,nama'])
+        $rows = $this->svc->belumCair($m->id, $sampai)->with(['transaksi:id,nomor,kendaraan_id', 'transaksi.kendaraan:id,plat', 'transaksi.jasas:id,transaksi_id,nama', 'transaksi.jasas.mekaniks'])
             ->orderBy('tanggal')->orderBy('id')->get();
 
         return [
@@ -132,13 +132,13 @@ class PencairanController extends Controller
         return [
             'id' => $b->id, 'tanggal' => $b->tanggal->format('Y-m-d'), 'jenis' => $b->jenis, 'jumlah' => $b->jumlah, 'keterangan' => $b->keterangan,
             'nomor' => $b->transaksi?->nomor, 'transaksi_id' => $b->transaksi_id, 'plat' => $b->transaksi?->kendaraan?->plat,
-            'jasa' => $b->transaksi?->jasas->where('mekanik_id', $b->mekanik_id)->pluck('nama')->implode(', ') ?: null,
+            'jasa' => $b->transaksi?->jasas->filter(fn ($j) => $j->mekaniks->contains('mekanik_id', $b->mekanik_id))->pluck('nama')->implode(', ') ?: null,
         ];
     }
 
     private function bentuk(Pencairan $c): array
     {
-        $c->load(['mekanik:id,nama', 'user:id,nama', 'batalUser:id,nama', 'mutasis.transaksi:id,nomor,kendaraan_id', 'mutasis.transaksi.kendaraan:id,plat', 'mutasis.transaksi.jasas:id,transaksi_id,mekanik_id,nama']);
+        $c->load(['mekanik:id,nama', 'user:id,nama', 'batalUser:id,nama', 'mutasis.transaksi:id,nomor,kendaraan_id', 'mutasis.transaksi.kendaraan:id,plat', 'mutasis.transaksi.jasas:id,transaksi_id,nama', 'mutasis.transaksi.jasas.mekaniks']);
         $data = $c->toArray();
         $data['mutasis'] = $c->mutasis->map(fn (SaldoMutasi $b) => $this->baris($b))->all();
 
