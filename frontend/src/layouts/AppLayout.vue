@@ -1,12 +1,13 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useConfirm } from 'primevue/useconfirm'
 import { useMobile } from '@/composables/useMobile'
 import { useAuthStore } from '@/stores/auth'
 import BIcon from '@/components/BIcon.vue'
-import TunasLogo from '@/components/TunasLogo.vue'
+import AppLogo from '@/components/AppLogo.vue'
 import { ROLE_LABEL } from '@/utils/format'
+import { NAMA_APLIKASI } from '@/utils/aplikasi'
 import { get } from '@/api/http'
 import { save } from '@/utils/storage'
 
@@ -131,7 +132,8 @@ const showSide = computed(() => (mobile.value ? drawer.value : !collapsed.value)
 const inGroup = (n) => n.children?.some((c) => route.path === c.to || route.path.startsWith(c.to + '/'))
 const isOpen = (n) => expanded[n.label] ?? inGroup(n)
 
-const brand = computed(() => auth.pengaturan.nama_bengkel || 'Tunas Bengkel')
+const brand = computed(() => auth.pengaturan.nama_bengkel || 'Bengkel Saya')
+watchEffect(() => (document.title = brand.value)) // sesudah login, judul tab memakai nama bengkel
 
 const userItems = computed(() => [
   { label: auth.user?.nama, items: [
@@ -180,10 +182,10 @@ onBeforeUnmount(() => {
     <aside class="side" :class="{ open: showSide, floating: mobile }" aria-label="Menu utama">
       <RouterLink :to="auth.home" class="brand">
         <img v-if="auth.pengaturan.logo" :src="auth.pengaturan.logo" alt="" class="mark img" />
-        <TunasLogo v-else :size="36" />
+        <AppLogo v-else :size="36" />
         <span class="brand-text">
           <strong>{{ brand }}</strong>
-          <small>{{ brand === 'Tunas Bengkel' ? 'Sistem Manajemen Bengkel' : 'Tunas Bengkel' }}</small>
+          <small>{{ NAMA_APLIKASI }}</small>
         </span>
       </RouterLink>
 

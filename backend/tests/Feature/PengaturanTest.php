@@ -11,7 +11,7 @@ class PengaturanTest extends TestCase
     use RefreshDatabase;
 
     private array $valid = [
-        'nama_bengkel' => 'Tunas Motor Jaya', 'alamat' => 'Jl. Merdeka 1', 'telepon' => '0812', 'logo' => '',
+        'nama_bengkel' => 'Maju Motor Jaya', 'alamat' => 'Jl. Merdeka 1', 'telepon' => '0812', 'logo' => '',
         'footer_nota' => 'Terima kasih', 'ukuran_nota' => '80', 'tema' => 'lara', 'warna' => '#8b4513', 'mode' => 'dark',
     ];
 
@@ -26,7 +26,7 @@ class PengaturanTest extends TestCase
             ->assertOk()->assertJsonPath('data.warna', '#8b4513');
 
         $this->getJson('/api/tampilan')
-            ->assertJsonPath('data.nama_bengkel', 'Tunas Motor Jaya')
+            ->assertJsonPath('data.nama_bengkel', 'Maju Motor Jaya')
             ->assertJsonPath('data.tema', 'lara')
             ->assertJsonPath('data.mode', 'dark');
     }

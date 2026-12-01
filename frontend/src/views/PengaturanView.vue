@@ -8,7 +8,7 @@ import BIcon from '@/components/BIcon.vue'
 import CardSkeleton from '@/components/CardSkeleton.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatCard from '@/components/StatCard.vue'
-import TunasLogo from '@/components/TunasLogo.vue'
+import AppLogo from '@/components/AppLogo.vue'
 import { applyTheme, isHex, MODES, PRIMARY_COLORS, THEMES } from '@/composables/useAppTheme'
 import { useAuthStore } from '@/stores/auth'
 import { JENIS } from '@/composables/useIstilah'
@@ -226,7 +226,7 @@ function pilihLogo(e) {
         <div class="preview">
           <div class="pv-brand">
             <img v-if="form.logo" :src="form.logo" alt="" class="pv-logo" />
-            <TunasLogo v-else :size="40" />
+            <AppLogo v-else :size="40" />
             <strong>{{ form.nama_bengkel || 'Nama bengkel' }}</strong>
           </div>
           <StatCard icon="kas" label="Omzet hari ini" value="Rp1.250.000" hint="12 transaksi lunas" tone="green" />
@@ -273,7 +273,7 @@ function pilihLogo(e) {
           <label>Logo</label>
           <div class="logo-row">
             <img v-if="form.logo" :src="form.logo" alt="Logo bengkel" class="logo-img" />
-            <TunasLogo v-else :size="64" />
+            <AppLogo v-else :size="64" />
             <div class="flex flex-col gap-2">
               <div class="flex gap-2">
                 <Button :label="form.logo ? 'Ganti logo' : 'Unggah logo'" icon="pi pi-upload" outlined size="small" @click="fileInput.click()" />

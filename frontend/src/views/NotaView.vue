@@ -2,7 +2,6 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { errMsg, get } from '@/api/http'
-import TunasLogo from '@/components/TunasLogo.vue'
 import { useAuthStore } from '@/stores/auth'
 import { METODE, qty, rp, tglJam } from '@/utils/format'
 import { Kata } from '@/composables/useIstilah'
@@ -66,7 +65,6 @@ function gantiUkuran(u) {
     <article v-else-if="t" class="paper" :class="`u${ukuran}`">
       <header class="kop">
         <img v-if="p.logo" :src="p.logo" alt="" class="logo" />
-        <TunasLogo v-else :size="34" class="logo-svg" />
         <strong class="nama">{{ p.nama_bengkel }}</strong>
         <span v-if="p.cabang">Cabang {{ p.cabang }}</span>
         <span v-if="p.alamat">{{ p.alamat }}</span>

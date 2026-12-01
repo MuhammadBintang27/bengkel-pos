@@ -60,7 +60,7 @@ Ganti laptop atau motherboard: buat lisensi baru untuk kode barunya. Lisensi lam
 ## Pemasangan di klien
 
 1. Jalankan installer (minta izin admin sekali, termasuk untuk aturan firewall).
-2. Buka **Aplikasi Bengkel**, pilih jenis bengkel, tunggu sampai muncul halaman login.
+2. Buka **KunciPas**, pilih jenis bengkel, tunggu sampai muncul halaman login.
 3. Login `owner` / `owner123`, **segera ganti password**.
 4. Klik kanan ikon tray, **Backup dan pulihkan**, pilih folder flashdisk atau Google Drive.
 5. Praktikkan sekali pemulihan di depan klien.

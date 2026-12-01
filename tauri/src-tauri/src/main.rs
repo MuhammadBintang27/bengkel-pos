@@ -275,7 +275,7 @@ fn buka_backup(app: &AppHandle) {
 }
 
 fn pasang_tray(app: &AppHandle) -> tauri::Result<()> {
-    let buka = MenuItem::with_id(app, "buka", "Buka Aplikasi Bengkel", true, None::<&str>)?;
+    let buka = MenuItem::with_id(app, "buka", "Buka KunciPas", true, None::<&str>)?;
     let backup = MenuItem::with_id(app, "backup", "Backup dan pulihkan...", true, None::<&str>)?;
     let lisensi = MenuItem::with_id(app, "lisensi", "Lisensi...", true, None::<&str>)?;
     // HP mekanik ikut berhenti, jadi tulisannya dibuat jelas
@@ -283,7 +283,7 @@ fn pasang_tray(app: &AppHandle) -> tauri::Result<()> {
     let menu = Menu::with_items(app, &[&buka, &backup, &lisensi, &keluar])?;
     TrayIconBuilder::new()
         .icon(app.default_window_icon().unwrap().clone())
-        .tooltip("Aplikasi Bengkel")
+        .tooltip("KunciPas")
         .menu(&menu)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "buka" => tampilkan_utama(app),
@@ -366,7 +366,7 @@ fn main() {
             let sembunyi = std::env::args().any(|a| a == "--sembunyi");
             let versi = app.package_info().version.to_string();
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title(format!("Aplikasi Bengkel {versi}"))
+                .title(format!("KunciPas {versi}"))
                 .inner_size(1366.0, 820.0)
                 .visible(!sembunyi)
                 // nota dan slip komisi dicetak lewat jendela baru (window.open)
@@ -379,5 +379,5 @@ fn main() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("gagal menjalankan Aplikasi Bengkel");
+        .expect("gagal menjalankan KunciPas");
 }

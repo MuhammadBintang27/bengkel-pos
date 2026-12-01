@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class Pengaturan extends Model
 {
     public const DEFAULT = [
-        'nama_bengkel' => 'Tunas Bengkel',
+        'nama_bengkel' => 'Bengkel Saya',
         'alamat' => '',
         'telepon' => '',
         'logo' => '',

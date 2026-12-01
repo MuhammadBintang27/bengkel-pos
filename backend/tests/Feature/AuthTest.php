@@ -73,6 +73,6 @@ class AuthTest extends TestCase
 
     public function test_tampilan_terbuka_tanpa_login(): void
     {
-        $this->getJson('/api/tampilan')->assertOk()->assertJsonPath('data.nama_bengkel', 'Tunas Bengkel');
+        $this->getJson('/api/tampilan')->assertOk()->assertJsonPath('data.nama_bengkel', 'Bengkel Saya');
     }
 }

@@ -41,7 +41,7 @@ export const MODES = [
 ]
 
 // Sama dengan Pengaturan::DEFAULT di backend (bagian tampilan).
-export const DEFAULT_TAMPILAN = { nama_bengkel: 'Tunas Bengkel', logo: '', tema: 'aura', warna: 'blue', mode: 'light', jenis_bengkel: 'motor' }
+export const DEFAULT_TAMPILAN = { nama_bengkel: 'Bengkel Saya', logo: '', tema: 'aura', warna: 'blue', mode: 'light', jenis_bengkel: 'motor' }
 
 const STORAGE_KEY = 'bengkelTampilan'
 const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]
@@ -130,7 +130,6 @@ export function initTheme() {
   current = loadCachedTampilan()
   jenis.value = current.jenis_bengkel
   setDark(current.mode)
-  document.title = current.nama_bengkel
   window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener('change', () => {
     if (current.mode === 'auto') setDark('auto')
   })
@@ -150,7 +149,6 @@ export function applyTheme(tampilan, { persist = true } = {}) {
   // lewat config.theme, bukan usePreset(): usePreset() bisa mengubah salinan @primeuix/styled yang salah
   if (primeConfig && berubah) primeConfig.theme = { ...primeConfig.theme, preset: build(current) }
   setDark(current.mode)
-  document.title = current.nama_bengkel
   if (persist) save(STORAGE_KEY, current)
 }
 

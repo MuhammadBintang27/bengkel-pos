@@ -3,8 +3,9 @@ import { onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { errMsg, fieldErrors, get } from '@/api/http'
 import BIcon from '@/components/BIcon.vue'
-import TunasLogo from '@/components/TunasLogo.vue'
-import { applyTheme, loadCachedTampilan } from '@/composables/useAppTheme'
+import AppLogo from '@/components/AppLogo.vue'
+import { applyTheme } from '@/composables/useAppTheme'
+import { NAMA_APLIKASI, TAGLINE } from '@/utils/aplikasi'
 import { useAuthStore } from '@/stores/auth'
 import { kata } from '@/composables/useIstilah'
 
@@ -16,12 +17,12 @@ const form = reactive({ username: '', password: '' })
 const errors = ref({})
 const error = ref('')
 const loading = ref(false)
-const tampilan = ref(loadCachedTampilan())
 
+// Sebelum login yang tampil nama aplikasi; warna dan jenis bengkel tetap mengikuti pengaturan klien.
 onMounted(async () => {
+  document.title = NAMA_APLIKASI
   try {
     const res = await get('/tampilan')
-    tampilan.value = { ...tampilan.value, ...res.data }
     applyTheme(res.data)
   } catch {
     /* server belum bisa dihubungi: pakai tampilan tersimpan, error muncul saat login */
@@ -50,8 +51,8 @@ async function submit() {
     <section class="hero" aria-hidden="true">
       <div class="hero-inner">
         <div class="hero-brand">
-          <TunasLogo :size="56" class="hero-logo" />
-          <span>Tunas Bengkel</span>
+          <AppLogo :size="56" class="hero-logo" />
+          <span>{{ NAMA_APLIKASI }}</span>
         </div>
         <h2>Kelola bengkel {{ kata }} dalam satu tempat</h2>
         <ul>
@@ -65,11 +66,10 @@ async function submit() {
     <section class="form-side">
       <div class="card">
         <div class="brand">
-          <img v-if="tampilan.logo" :src="tampilan.logo" alt="" class="logo" />
-          <TunasLogo v-else :size="52" />
+          <AppLogo :size="52" />
           <div>
-            <h1>{{ tampilan.nama_bengkel }}</h1>
-            <p class="muted">Masuk untuk melanjutkan</p>
+            <h1>{{ NAMA_APLIKASI }}</h1>
+            <p class="muted">{{ TAGLINE }}</p>
           </div>
         </div>
 
@@ -150,9 +150,6 @@ async function submit() {
 }
 .hero-logo :deep(.fg) {
   fill: var(--p-primary-700);
-}
-.hero-logo :deep(.stem) {
-  stroke: var(--p-primary-700);
 }
 .li-ico {
   width: 40px;

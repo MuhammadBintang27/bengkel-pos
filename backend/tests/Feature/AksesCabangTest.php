@@ -123,7 +123,7 @@ class AksesCabangTest extends TestCase
     {
         $isi = ['nama_bengkel' => 'Diganti B', 'alamat' => 'Jl. Bekasi', 'telepon' => '021', 'logo' => '', 'footer_nota' => 'x', 'ukuran_nota' => '58', 'tema' => 'aura', 'warna' => 'blue', 'mode' => 'light', 'jenis_bengkel' => 'mobil'];
         $this->login($this->ownerB)->putJson('/api/pengaturan', $isi)->assertOk()
-            ->assertJsonPath('data.alamat', 'Jl. Bekasi')->assertJsonPath('data.jenis_bengkel', 'mobil')->assertJsonPath('data.nama_bengkel', 'Tunas Bengkel');
+            ->assertJsonPath('data.alamat', 'Jl. Bekasi')->assertJsonPath('data.jenis_bengkel', 'mobil')->assertJsonPath('data.nama_bengkel', 'Bengkel Saya');
         $this->login($this->ownerA)->getJson('/api/pengaturan')->assertJsonPath('data.alamat', '')->assertJsonPath('data.jenis_bengkel', 'motor')->assertJsonPath('data.cabang', 'Pusat');
     }
 

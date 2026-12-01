@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Aplikasi Bengkel",
+  "productName": "KunciPas",
   "version": "1.0.0",
   "identifier": "id.bengkel.pos",
   "build": {

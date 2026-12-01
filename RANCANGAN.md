@@ -1,4 +1,4 @@
-# Rancangan Tunas Bengkel — Sistem Manajemen Bengkel Motor
+# Rancangan KunciPas — Kasir dan Manajemen Bengkel
 
 Sistem kasir, servis, stok, pembelian, dan komisi mekanik untuk satu bengkel motor. Satu codebase yang bisa dipasang **lokal** (PC kasir) maupun di **shared hosting**.
 
