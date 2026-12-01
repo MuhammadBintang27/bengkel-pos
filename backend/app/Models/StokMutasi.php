@@ -10,7 +10,7 @@ class StokMutasi extends Model
 {
     use MilikCabang;
 
-    protected $fillable = ['sparepart_id', 'qty', 'jenis', 'transaksi_id', 'pembelian_id', 'user_id', 'keterangan'];
+    protected $fillable = ['sparepart_id', 'qty', 'jenis', 'transaksi_id', 'pembelian_id', 'transfer_id', 'user_id', 'keterangan'];
 
     protected function casts(): array
     {

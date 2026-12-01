@@ -42,9 +42,9 @@ class StokService
      * (stok lama × HPP lama + biaya baris ini) ÷ (stok lama + jumlah masuk). Biaya baris sudah termasuk diskon.
      * Stok lama yang minus/nol tidak ikut dihitung, jadi HPP langsung mengikuti harga beli terbaru.
      */
-    public function masuk(int $sparepartId, float $qtyDasar, int $biaya, User $user, array $ref = [], ?string $ket = null): StokMutasi
+    public function masuk(int $sparepartId, float $qtyDasar, int $biaya, User $user, array $ref = [], ?string $ket = null, string $jenis = 'masuk'): StokMutasi
     {
-        return DB::transaction(function () use ($sparepartId, $qtyDasar, $biaya, $user, $ref, $ket) {
+        return DB::transaction(function () use ($sparepartId, $qtyDasar, $biaya, $user, $ref, $ket, $jenis) {
             $sp = Sparepart::withTrashed()->lockForUpdate()->findOrFail($sparepartId);
             $lama = max((float) $sp->stok, 0);
             $total = $lama + $qtyDasar;
@@ -53,7 +53,7 @@ class StokService
             $sp->forceFill(['stok' => round($sp->stok + $qtyDasar, 2), 'hpp' => $hppBaru])->save();
 
             return StokMutasi::create($ref + [
-                'sparepart_id' => $sp->id, 'qty' => $qtyDasar, 'jenis' => 'masuk', 'user_id' => $user->id, 'keterangan' => $ket,
+                'sparepart_id' => $sp->id, 'qty' => $qtyDasar, 'jenis' => $jenis, 'user_id' => $user->id, 'keterangan' => $ket,
             ]);
         });
     }

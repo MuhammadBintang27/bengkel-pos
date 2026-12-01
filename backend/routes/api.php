@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\SparepartController;
 use App\Http\Controllers\Api\RiwayatController;
 use App\Http\Controllers\Api\StokController;
 use App\Http\Controllers\Api\TransaksiController;
+use App\Http\Controllers\Api\TransferController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('tampilan', [AuthController::class, 'tampilan']);
@@ -42,6 +43,12 @@ Route::middleware(['auth:sanctum', 'aktif', 'cabang'])->group(function () {
         Route::get('laporan/kas', KasController::class);
         Route::get('kendaraan/{id}/riwayat', RiwayatController::class)->whereNumber('id');
         Route::post('penjualan', [PenjualanController::class, 'store'])->middleware('lisensi');
+        Route::get('transfer', [TransferController::class, 'index']);
+        Route::get('transfer/barang', [TransferController::class, 'barang']);
+        Route::post('transfer', [TransferController::class, 'store'])->middleware('lisensi');
+        Route::get('transfer/{id}', [TransferController::class, 'show'])->whereNumber('id');
+        Route::post('transfer/{id}/{aksi}', [TransferController::class, 'aksi'])->whereNumber('id')
+            ->whereIn('aksi', ['setujui', 'setuju-harga', 'tolak', 'batal', 'kirim', 'terima', 'bayar']);
 
         Route::get('cari/sparepart', [CariController::class, 'sparepart']);
         Route::get('cari/kategori', [CariController::class, 'kategori']);
