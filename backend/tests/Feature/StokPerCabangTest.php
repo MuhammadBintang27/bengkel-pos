@@ -61,9 +61,21 @@ class StokPerCabangTest extends TestCase
     {
         $this->login($this->ownerB)->getJson("/api/sparepart/{$this->id}")->assertOk()
             ->assertJsonPath('data.stok', 0)->assertJsonPath('data.hpp', 0)->assertJsonPath('data.satuans.0.harga_jual', null);
-        $this->getJson('/api/cari/sparepart?q=busi')->assertJsonCount(0, 'data');
+        // belum dijual di sini, tetapi tampil karena cabang lain punya stoknya
+        $r = $this->getJson('/api/cari/sparepart?q=busi')->assertJsonCount(1, 'data')->assertJsonCount(0, 'data.0.satuans')
+            ->assertJsonPath('data.0.cabang_lain.0.cabang_id', $this->a->id)->assertJsonPath('data.0.cabang_lain.0.stok', 10);
+        $this->assertArrayNotHasKey('hpp', $r->json('data.0.cabang_lain.0'));
+        $this->getJson('/api/cari/sparepart?page=1')->assertJsonPath('total', 1);
         $this->getJson('/api/cari/sparepart?q=busi&beli=1')->assertJsonCount(1, 'data')->assertJsonCount(1, 'data.0.satuans'); // tetap bisa diterima dari supplier
         $this->jual($this->ownerB)->assertStatus(422);
+    }
+
+    public function test_petunjuk_cabang_lain_hanya_untuk_yang_habis_di_sini(): void
+    {
+        $this->login($this->ownerA)->getJson('/api/cari/sparepart?q=busi')->assertJsonCount(0, 'data.0.cabang_lain'); // stok sendiri ada
+        DB::table('sparepart_cabangs')->update(['stok' => 0]);
+        $this->login($this->ownerB)->getJson('/api/cari/sparepart?q=busi')->assertJsonCount(0, 'data'); // tidak ada di mana pun
+        $this->login($this->ownerA)->getJson('/api/cari/sparepart?q=busi')->assertJsonCount(1, 'data')->assertJsonCount(0, 'data.0.cabang_lain');
     }
 
     public function test_harga_stok_minimum_dan_penjualan_terpisah(): void

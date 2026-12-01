@@ -27,6 +27,11 @@ onMounted(() =>
   run(async () => {
     cabang.value = (await get('/cabang')).data.filter((c) => c.aktif && c.id !== auth.cabang.aktif?.id)
     if (!tujuan.value && cabang.value.length === 1) tujuan.value = cabang.value[0].id
+    // dibuka dari "Minta" di kasir atau transaksi: barangnya langsung masuk daftar
+    if (tujuan.value && route.query.kode) {
+      const cocok = (await get('/transfer/barang', { cabang_id: tujuan.value, q: route.query.kode })).data.find((x) => x.kode === route.query.kode)
+      if (cocok) pilih({ value: cocok })
+    }
   }),
 )
 watch(tujuan, () => (items.value = [])) // stok lawan yang tampil milik cabang sebelumnya

@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { get } from '@/api/http'
 import BIcon from '@/components/BIcon.vue'
+import CabangLain from '@/components/CabangLain.vue'
 import { useKasirStore } from '@/stores/kasir'
 import { qty as fmtQty, rp } from '@/utils/format'
 
@@ -27,7 +28,8 @@ let observer
 
 // Stok yang ditampilkan sudah dikurangi isi keranjang, jadi kasir tahu sisa yang benar-benar bisa dijual.
 const sisa = (s) => (props.tanpaKeranjang ? Number(s.stok) : kasir.sisaDasar(s.id, s.stok))
-const habis = (s) => sisa(s) <= 0
+// tanpa satuan = belum ada harga jual di cabang ini (tampil hanya karena cabang lain punya stoknya)
+const habis = (s) => sisa(s) <= 0 || !s.satuans.length
 const menipis = (s) => sisa(s) > 0 && s.stok_min > 0 && sisa(s) <= s.stok_min
 const dasar = (s) => s.satuans.find((x) => x.satuan_id === s.satuan_dasar_id) || s.satuans[0]
 const lain = (s) => s.satuans.filter((x) => x.satuan_id !== s.satuan_dasar_id)
@@ -71,7 +73,7 @@ async function enter() {
   clearTimeout(timer)
   try {
     const hasil = (await get('/cari/sparepart', { q: teks })).data
-    if (hasil.length !== 1) return muat(true)
+    if (hasil.length !== 1 || !hasil[0].satuans.length) return muat(true)
     const sp = hasil[0]
     emit('pilih', sp, sp.satuans.find((s) => s.barcode === teks) || null)
     q.value = ''
@@ -131,10 +133,12 @@ defineExpose({ fokus: () => cari.value?.$el?.focus(), segarkan, muat })
     </div>
 
     <div class="cards">
-      <button v-for="s in items" :key="s.id" class="card" :disabled="habis(s)" :aria-label="`${s.nama}, ${rp(dasar(s)?.harga_jual)}`" @click="emit('pilih', s, null)">
+      <div v-for="s in items" :key="s.id" class="kartu">
+        <button type="button" class="card" :disabled="habis(s)" :aria-label="`${s.nama}, ${rp(dasar(s)?.harga_jual)}`" @click="emit('pilih', s, null)">
         <strong class="nama">{{ s.nama }}</strong>
         <small v-if="s.merk" class="muted">{{ s.merk }}</small>
-        <span class="harga">{{ rp(dasar(s)?.harga_jual) }} <small class="muted">/ {{ s.satuan_dasar }}</small></span>
+        <span v-if="s.satuans.length" class="harga">{{ rp(dasar(s)?.harga_jual) }} <small class="muted">/ {{ s.satuan_dasar }}</small></span>
+        <small v-else class="muted">Belum ada harga di cabang ini</small>
         <span v-if="s.lokasi" class="rak" :title="`Diambil dari rak ${s.lokasi}`"><i class="pi pi-map-marker" /> Rak {{ s.lokasi }}</span>
         <span class="meta">
           <small :class="habis(s) ? 'merah' : menipis(s) ? 'oranye' : 'muted'">Stok {{ fmtQty(sisa(s)) }}</small>
@@ -142,7 +146,9 @@ defineExpose({ fokus: () => cari.value?.$el?.focus(), segarkan, muat })
           <small v-else-if="menipis(s)" class="tanda tipis-t">Menipis</small>
           <small v-for="x in lain(s)" :key="x.satuan_id" class="unit">{{ x.nama }}</small>
         </span>
-      </button>
+        </button>
+        <CabangLain :sparepart="s" />
+      </div>
 
       <template v-if="loading && !items.length">
         <Skeleton v-for="i in 12" :key="i" height="108px" border-radius="12px" />
@@ -216,7 +222,13 @@ defineExpose({ fokus: () => cari.value?.$el?.focus(), segarkan, muat })
   grid-auto-rows: max-content;
   padding: 2px;
 }
+.kartu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 .card {
+  flex: 1;
   position: relative;
   display: flex;
   flex-direction: column;

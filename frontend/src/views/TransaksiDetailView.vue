@@ -8,6 +8,7 @@ import BayarDialog from '@/components/BayarDialog.vue'
 import BIcon from '@/components/BIcon.vue'
 import KasirGrid from '@/components/kasir/KasirGrid.vue'
 import LengkapiMotorDialog from '@/components/LengkapiMotorDialog.vue'
+import CabangLain from '@/components/CabangLain.vue'
 import PilihMekanik from '@/components/PilihMekanik.vue'
 import { bagiRata, porsiSah, ringkasPorsi } from '@/utils/porsi'
 import SatuanDialog from '@/components/kasir/SatuanDialog.vue'
@@ -166,6 +167,7 @@ async function carikan(e) {
 }
 function pilihSp(e) {
   const sp = e.value
+  if (!sp.satuans.length) return (spInput.value = '') // belum dijual di cabang ini
   spForm.value = { satuan_id: sp.satuans.find((s) => s.satuan_id === sp.satuan_dasar_id)?.satuan_id ?? sp.satuans[0]?.satuan_id, qty: 1, diskon: 0 }
   // Satu satuan saja: langsung masuk 1 buah (jumlah dan diskon bisa diubah di tabel). Beberapa satuan: pilih satuan dulu.
   if (sp.satuans.length === 1) tambahSp(sp, spForm.value)
@@ -214,6 +216,7 @@ async function enterSp(e) {
   if (hasil.length !== 1) return
   const sp = hasil[0]
   const sat = sp.satuans.find((s) => s.barcode === q) || sp.satuans.find((s) => s.satuan_id === sp.satuan_dasar_id) || sp.satuans[0]
+  if (!sat) return
   await tambahSp(sp, { satuan_id: sat.satuan_id, qty: 1, diskon: 0 })
 }
 
@@ -435,6 +438,7 @@ const kirimBayar = async (metode, dibayar) => (await post(`/transaksi/${id.value
                     <strong class="num">{{ rp(hargaDasar(option)) }}</strong>
                     <small v-if="stokHabis(option)" class="habis">Stok habis</small>
                     <small v-else :class="stokTipis(option) ? 'tipis' : 'muted'">Stok {{ fmtQty(option.stok) }} {{ option.satuan_dasar }}</small>
+                    <CabangLain :sparepart="option" />
                   </div>
                 </div>
               </template>

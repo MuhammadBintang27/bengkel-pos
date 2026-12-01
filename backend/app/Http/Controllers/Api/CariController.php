@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Cabang;
 use App\Models\Jasa;
 use App\Models\KategoriSparepart;
 use App\Models\Kendaraan;
@@ -10,6 +11,7 @@ use App\Models\Mekanik;
 use App\Models\PembelianItem;
 use App\Models\Sparepart;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /** Pencarian cepat untuk layar kasir (hasil dibatasi). */
 class CariController extends Controller
@@ -20,9 +22,16 @@ class CariController extends Controller
     public function sparepart(Request $r)
     {
         $t = trim((string) $r->query('q'));
-        // dijual: barang dan satuan tanpa harga jual di cabang ini tidak ditawarkan. Diterima dari supplier: semua tampil.
+        // Dijual: barang dan satuan tanpa harga jual di cabang ini tidak ditawarkan, kecuali ada stoknya di cabang lain
+        // (ditampilkan supaya bisa diminta). Diterima dari supplier: semua tampil.
         $jual = ! $r->boolean('beli');
-        $q = Sparepart::query()->where('aktif', true)->when($jual, fn ($q) => $q->whereHas('satuans', fn ($s) => $s->whereNotNull('harga_jual')))
+        $aktif = Cabang::aktifId();
+        $stokLain = fn () => DB::table('sparepart_cabangs as sl')->join('cabangs as c', 'c.id', '=', 'sl.cabang_id')
+            ->where('c.aktif', true)->where('sl.cabang_id', '!=', $aktif)->where('sl.stok', '>', 0);
+        $banyak = $jual && Cabang::count() > 1;
+        $q = Sparepart::query()->where('aktif', true)->when($jual, fn ($q) => $q->where(fn ($w) => $w
+            ->whereHas('satuans', fn ($s) => $s->whereNotNull('harga_jual'))
+            ->when($banyak, fn ($x) => $x->orWhereExists($stokLain()->whereColumn('sl.sparepart_id', 'spareparts.id')))))
             ->with(['rak:id,nama', 'satuanDasar:id,nama', 'satuans' => fn ($s) => $s->where('aktif', true)->when($jual, fn ($x) => $x->whereNotNull('harga_jual'))->with('satuan:id,nama')->orderBy('isi')]);
 
         if ($t !== '') {
@@ -59,14 +68,18 @@ class CariController extends Controller
           + ($beli && $owner ? ['hpp' => $s->hpp] : []);
 
         // Penerimaan terakhir yang sudah diterima per barang: satu query untuk semua hasil (bukan satu per barang).
-        $dengan = function ($daftar) use ($beli, $bentuk) {
+        $dengan = function ($daftar) use ($beli, $bentuk, $banyak, $stokLain) {
+            // barang yang habis di sini: cabang mana yang punya (tanpa modal)
+            $lain = ! $banyak ? collect() : $stokLain()->whereIn('sl.sparepart_id', $daftar->filter(fn ($s) => $s->stok <= 0)->pluck('id'))
+                ->orderByDesc('sl.stok')->get(['sl.sparepart_id', 'sl.cabang_id', 'c.nama', 'sl.stok'])->groupBy('sparepart_id');
             $peta = ! $beli || $daftar->isEmpty() ? collect() : PembelianItem::with('pembelian:id,diterima_at')
                 ->whereIn('id', PembelianItem::selectRaw('max(pembelian_items.id)')
                     ->join('pembelians', 'pembelians.id', '=', 'pembelian_items.pembelian_id')->where('pembelians.status', 'diterima')->where('pembelians.cabang_id', \App\Models\Cabang::aktifId())
                     ->whereIn('pembelian_items.sparepart_id', $daftar->pluck('id'))->groupBy('pembelian_items.sparepart_id'))
                 ->get()->keyBy('sparepart_id');
 
-            return $daftar->map(fn ($s) => $bentuk($s, $peta->get($s->id)));
+            return $daftar->map(fn ($s) => $bentuk($s, $peta->get($s->id)) + ($banyak ? ['cabang_lain' => $lain->get($s->id, collect())
+                ->map(fn ($c) => ['cabang_id' => (int) $c->cabang_id, 'nama' => $c->nama, 'stok' => (float) $c->stok])->values()] : []));
         };
 
         if ($r->has('page')) {
