@@ -16,7 +16,31 @@ class Pengaturan extends Model
         'tema' => 'aura',
         'warna' => 'blue',
         'mode' => 'light',
+        'jenis_bengkel' => 'motor',
     ];
+
+    public const JENIS = ['motor', 'mobil', 'keduanya'];
+
+    private const MERK = [
+        'motor' => ['Honda', 'Yamaha', 'Suzuki', 'Kawasaki', 'TVS', 'Vespa'],
+        'mobil' => ['Toyota', 'Daihatsu', 'Honda', 'Mitsubishi', 'Suzuki', 'Nissan', 'Hyundai', 'Wuling'],
+    ];
+
+    public static function jenis(): string
+    {
+        return self::semua()['jenis_bengkel'];
+    }
+
+    /** Sebutan untuk teks layar: "motor", "mobil", atau "kendaraan" bila melayani keduanya. */
+    public static function istilah(): string
+    {
+        return ['motor' => 'motor', 'mobil' => 'mobil'][self::jenis()] ?? 'kendaraan';
+    }
+
+    public static function merk(): array
+    {
+        return self::MERK[self::jenis()] ?? array_values(array_unique(array_merge(...array_values(self::MERK))));
+    }
 
     protected $fillable = ['kunci', 'nilai'];
 

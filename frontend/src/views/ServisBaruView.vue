@@ -6,6 +6,7 @@ import { errMsg, fieldErrors, post } from '@/api/http'
 import BIcon from '@/components/BIcon.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import PlatInput from '@/components/PlatInput.vue'
+import { contohTipe, kata, Kata, merk as MERK } from '@/composables/useIstilah'
 
 // Form servis lengkap. Cukup plat; data lain opsional (alur cepat ada di Papan Servis).
 const router = useRouter()
@@ -18,7 +19,6 @@ const errors = ref({})
 const saving = ref(false)
 
 const baru = computed(() => !dikenal.value && plat.value.replace(/[^A-Za-z0-9]/g, '').length >= 3)
-const MERK = ['Honda', 'Yamaha', 'Suzuki', 'Kawasaki', 'TVS', 'Vespa']
 
 async function buat() {
   saving.value = true
@@ -40,13 +40,13 @@ async function buat() {
 </script>
 
 <template>
-  <PageHeader title="Motor Masuk (Form Lengkap)" subtitle="Cukup isi plat. Pemilik dan tipe motor boleh dilengkapi nanti." back="/servis" />
+  <PageHeader :title="`${Kata} Masuk (Form Lengkap)`" :subtitle="`Cukup isi plat. Pemilik dan tipe ${kata} boleh dilengkapi nanti.`" back="/servis" />
 
   <form class="wrap" @submit.prevent="buat">
     <section class="panel card">
       <header class="card-head">
         <span class="card-ico"><BIcon name="motor" /></span>
-        <div><h2>Motor</h2><p class="muted">Ketik plat. Motor yang sudah pernah servis muncul sebagai saran.</p></div>
+        <div><h2>{{ Kata }}</h2><p class="muted">Ketik plat. {{ Kata }} yang sudah pernah servis muncul sebagai saran.</p></div>
       </header>
 
       <div class="field">
@@ -58,7 +58,7 @@ async function buat() {
       <div v-if="dikenal" class="motor">
         <strong class="plat">{{ dikenal.plat }}</strong>
         <div class="detail">
-          <strong>{{ [dikenal.merk, dikenal.tipe].filter(Boolean).join(' ') || 'Data motor belum lengkap' }}</strong>
+          <strong>{{ [dikenal.merk, dikenal.tipe].filter(Boolean).join(' ') || `Data ${kata} belum lengkap` }}</strong>
           <span class="muted">{{ dikenal.pemilik || 'Pemilik belum diisi' }}<template v-if="dikenal.telepon"> · {{ dikenal.telepon }}</template></span>
         </div>
       </div>
@@ -73,7 +73,7 @@ async function buat() {
           </div>
           <div class="field">
             <label for="tipe">Tipe</label>
-            <InputText id="tipe" v-model="form.tipe" fluid placeholder="Vario 125, Beat, NMAX" autocomplete="off" />
+            <InputText id="tipe" v-model="form.tipe" fluid :placeholder="contohTipe" autocomplete="off" />
           </div>
           <div class="field">
             <label for="pn">Nama pemilik</label>

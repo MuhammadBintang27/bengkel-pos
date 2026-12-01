@@ -44,7 +44,7 @@ return [
     'kendaraan' => [
         'model' => Kendaraan::class,
         'label' => 'Kendaraan',
-        'desc' => 'Motor pelanggan. Plat nomor disimpan tanpa spasi agar riwayat tidak terpecah.',
+        'desc' => 'Kendaraan pelanggan. Plat nomor disimpan tanpa spasi agar riwayat tidak terpecah.',
         'icon' => 'motor',
         'roles' => ['kasir'],
         'search' => ['plat', 'merk', 'tipe', 'pelanggan.nama'],
@@ -55,8 +55,8 @@ return [
         'fields' => [
             ['key' => 'plat', 'label' => 'Plat nomor', 'type' => 'plat', 'rules' => ['required', 'string', 'max:15', 'unique:kendaraans,plat,{id}'], 'table' => true, 'placeholder' => 'B 1234 XYZ'],
             ['key' => 'pelanggan_id', 'label' => 'Pemilik', 'type' => 'select', 'options' => ['model' => Pelanggan::class, 'label' => 'nama', 'extra' => 'telepon'], 'rules' => ['nullable', 'exists:pelanggans,id'], 'table' => true, 'show' => 'pelanggan.nama', 'hint' => 'Boleh dikosongkan, bisa dilengkapi nanti.'],
-            ['key' => 'merk', 'label' => 'Merk', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:40'], 'table' => true, 'suggest' => ['Honda', 'Yamaha', 'Suzuki', 'Kawasaki', 'TVS', 'Vespa']],
-            ['key' => 'tipe', 'label' => 'Tipe', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:60'], 'table' => true, 'placeholder' => 'Vario 125, NMAX, Beat'],
+            ['key' => 'merk', 'label' => 'Merk', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:40'], 'table' => true, 'suggest' => 'merk'],
+            ['key' => 'tipe', 'label' => 'Tipe', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:60'], 'table' => true],
             ['key' => 'tahun', 'label' => 'Tahun', 'type' => 'number', 'rules' => ['nullable', 'integer', 'min:1970', 'max:2100'], 'table' => true],
             ['key' => 'warna', 'label' => 'Warna', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:30']],
             ['key' => 'no_rangka', 'label' => 'No. rangka', 'type' => 'text', 'rules' => ['nullable', 'string', 'max:40']],

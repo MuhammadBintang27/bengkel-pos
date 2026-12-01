@@ -3,6 +3,7 @@ import { reactive, ref, watch } from 'vue'
 import { useToast } from 'primevue/usetoast'
 import { errMsg, fieldErrors, post, put } from '@/api/http'
 import RemoteSelect from '@/components/RemoteSelect.vue'
+import { contohTipe, kata, Kata, merk } from '@/composables/useIstilah'
 
 // Lengkapi data motor yang awalnya hanya dicatat platnya: merk, tipe, dan pemilik.
 const props = defineProps({ kendaraan: Object })
@@ -15,8 +16,6 @@ const form = reactive({ merk: '', tipe: '', tahun: null, warna: '', pelanggan_id
 const errors = ref({})
 const saving = ref(false)
 let pelangganBaruId = null // pemilik yang sudah terbuat bila simpan motor gagal, agar tidak dobel saat dicoba lagi
-
-const MERK = ['Honda', 'Yamaha', 'Suzuki', 'Kawasaki', 'TVS', 'Vespa']
 
 watch(visible, (v) => {
   if (!v || !props.kendaraan) return
@@ -42,7 +41,7 @@ async function simpan() {
     await put(`/master/kendaraan/${props.kendaraan.id}`, {
       plat: props.kendaraan.plat, pelanggan_id: pelangganId, merk: form.merk || null, tipe: form.tipe || null, tahun: form.tahun, warna: form.warna || null,
     })
-    toast.add({ severity: 'success', summary: 'Data motor disimpan', life: 2500 })
+    toast.add({ severity: 'success', summary: `Data ${kata.value} disimpan`, life: 2500 })
     visible.value = false
     emit('saved')
   } catch (err) {
@@ -55,18 +54,18 @@ async function simpan() {
 </script>
 
 <template>
-  <Dialog v-model:visible="visible" modal header="Lengkapi Data Motor" :style="{ width: '36rem' }" :breakpoints="{ '700px': '94vw' }" :closable="!saving">
+  <Dialog v-model:visible="visible" modal :header="`Lengkapi Data ${Kata}`" :style="{ width: '36rem' }" :breakpoints="{ '700px': '94vw' }" :closable="!saving">
     <form v-if="kendaraan" class="form" @submit.prevent="simpan">
       <div class="full plat-info"><strong class="plat">{{ kendaraan.plat }}</strong><span class="muted">Semua isian di bawah boleh dikosongkan.</span></div>
 
       <div class="field">
         <label for="lm-merk">Merk</label>
         <InputText id="lm-merk" v-model="form.merk" fluid list="lm-merk-list" :invalid="!!e('merk')" autocomplete="off" />
-        <datalist id="lm-merk-list"><option v-for="m in MERK" :key="m" :value="m" /></datalist>
+        <datalist id="lm-merk-list"><option v-for="m in merk" :key="m" :value="m" /></datalist>
       </div>
       <div class="field">
         <label for="lm-tipe">Tipe</label>
-        <InputText id="lm-tipe" v-model="form.tipe" fluid placeholder="Vario 125, Beat, NMAX" :invalid="!!e('tipe')" autocomplete="off" />
+        <InputText id="lm-tipe" v-model="form.tipe" fluid :placeholder="contohTipe" :invalid="!!e('tipe')" autocomplete="off" />
       </div>
       <div class="field">
         <label for="lm-thn">Tahun</label>

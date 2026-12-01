@@ -13,6 +13,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { useAuthStore } from '@/stores/auth'
 import { METODE, qty as fmtQty, rp, tglJam } from '@/utils/format'
+import { kata } from '@/composables/useIstilah'
 
 const route = useRoute()
 const router = useRouter()
@@ -259,7 +260,7 @@ const kirimBayar = async (metode, dibayar) => (await post(`/transaksi/${id.value
 
         <div v-if="t.kendaraan" class="motor-head">
           <span class="plat">{{ t.kendaraan.plat }}</span>
-          <span class="nama-motor" :class="{ muted: !namaMotor }">{{ namaMotor || 'Data motor belum lengkap' }}</span>
+          <span class="nama-motor" :class="{ muted: !namaMotor }">{{ namaMotor || `Data ${kata} belum lengkap` }}</span>
           <Button v-if="!motorLengkap && t.status !== 'batal'" label="Lengkapi data" icon="pi pi-id-card" text size="small" @click="motorDialog = true" />
         </div>
 

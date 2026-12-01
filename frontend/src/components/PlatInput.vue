@@ -1,6 +1,7 @@
 <script setup>
 import { ref, watch } from 'vue'
 import { get } from '@/api/http'
+import { kata } from '@/composables/useIstilah'
 
 // Kotak plat: ketik bebas (plat baru didaftarkan otomatis) atau pilih motor yang sudah dikenal.
 const plat = defineModel('plat', { type: String, default: '' })
@@ -78,7 +79,7 @@ function enter(e) {
     <template #option="{ option }">
       <div class="opt">
         <strong class="p">{{ option.plat }}</strong>
-        <small class="muted">{{ [nama(option) || 'Data motor belum lengkap', option.pemilik].filter(Boolean).join(' · ') }}</small>
+        <small class="muted">{{ [nama(option) || `Data ${kata} belum lengkap`, option.pemilik].filter(Boolean).join(' · ') }}</small>
       </div>
     </template>
     <template #empty>

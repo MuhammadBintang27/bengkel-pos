@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\KategoriSparepart;
+use App\Models\Pengaturan;
 use App\Models\Rak;
 use App\Models\Satuan;
 use App\Models\User;
@@ -36,6 +37,7 @@ class ImporSparepartController extends Controller
             KategoriSparepart::orderBy('nama')->pluck('nama')->all(),
             Satuan::orderBy('nama')->pluck('nama')->all(),
             Rak::orderBy('nama')->pluck('nama')->all(),
+            Pengaturan::jenis(),
         );
         $path = tempnam(sys_get_temp_dir(), 'tpl');
         (new Xlsx($book))->save($path);

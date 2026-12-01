@@ -34,9 +34,10 @@ class PengaturanController extends Controller
                 }
             }],
             'mode' => ['required', Rule::in(['light', 'dark', 'auto'])],
+            'jenis_bengkel' => ['sometimes', 'required', Rule::in(Pengaturan::JENIS)],
         ], ['logo.regex' => 'Logo harus berupa gambar PNG, JPG, WEBP, atau SVG.', 'logo.max' => 'Ukuran logo terlalu besar.'], [
             'nama_bengkel' => 'Nama bengkel', 'footer_nota' => 'Catatan kaki nota', 'ukuran_nota' => 'Ukuran nota',
-            'tema' => 'Tema', 'warna' => 'Warna utama', 'mode' => 'Mode', 'logo' => 'Logo',
+            'tema' => 'Tema', 'warna' => 'Warna utama', 'mode' => 'Mode', 'logo' => 'Logo', 'jenis_bengkel' => 'Jenis bengkel',
         ]);
 
         Pengaturan::simpan(array_map(fn ($v) => $v ?? '', $data));

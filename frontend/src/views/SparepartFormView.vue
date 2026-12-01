@@ -8,6 +8,7 @@ import BIcon from '@/components/BIcon.vue'
 import CardSkeleton from '@/components/CardSkeleton.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { qty, rp } from '@/utils/format'
+import { contohCocok, kata } from '@/composables/useIstilah'
 
 const route = useRoute()
 const router = useRouter()
@@ -171,9 +172,9 @@ onBeforeRouteLeave(() => {
           <InputText id="pn" v-model="form.part_number" maxlength="60" fluid placeholder="Nomor dari pabrik" />
         </div>
         <div class="field span2">
-          <label for="kompat">Cocok untuk motor</label>
-          <InputText id="kompat" v-model="form.kompatibel" maxlength="255" fluid placeholder="Beat, Vario, Scoopy" />
-          <small class="hint">Ikut dicari saat kasir mengetik tipe motor.</small>
+          <label for="kompat">Cocok untuk {{ kata }}</label>
+          <InputText id="kompat" v-model="form.kompatibel" maxlength="255" fluid :placeholder="contohCocok" />
+          <small class="hint">Ikut dicari saat kasir mengetik tipe {{ kata }}.</small>
         </div>
         <div class="field">
           <label for="rak">Rak</label>

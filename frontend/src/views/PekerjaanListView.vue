@@ -5,6 +5,7 @@ import { errMsg, get } from '@/api/http'
 import BIcon from '@/components/BIcon.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { STATUS, tglJam } from '@/utils/format'
+import { Kata } from '@/composables/useIstilah'
 
 const router = useRouter()
 const rows = ref(null)
@@ -22,7 +23,7 @@ onMounted(load)
 </script>
 
 <template>
-  <PageHeader title="Pekerjaan Saya" subtitle="Motor yang ada jasa atas nama Anda dan belum dibayar." />
+  <PageHeader title="Pekerjaan Saya" :subtitle="`${Kata} yang ada jasa atas nama Anda dan belum dibayar.`" />
 
   <Message v-if="error" severity="error" :closable="false">{{ error }} <a href="#" class="underline" @click.prevent="load">Coba lagi</a></Message>
 

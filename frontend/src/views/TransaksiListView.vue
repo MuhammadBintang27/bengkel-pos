@@ -7,6 +7,7 @@ import StatusTag from '@/components/StatusTag.vue'
 import TableSkeleton from '@/components/TableSkeleton.vue'
 import { usePagedList } from '@/composables/usePagedList'
 import { rp, tglJam, ymd } from '@/utils/format'
+import { kata, Kata } from '@/composables/useIstilah'
 
 const router = useRouter()
 const list = usePagedList('/transaksi', { status: '', jenis: '', dari: '', sampai: '' })
@@ -94,11 +95,11 @@ const filter = computed(() => list.state.q || list.state.jenis || list.state.dar
           </div>
         </template>
       </Column>
-      <Column header="Motor / Pelanggan" style="min-width: 14rem">
+      <Column :header="`${Kata} / Pelanggan`" style="min-width: 14rem">
         <template #body="{ data }">
           <div v-if="data.kendaraan" class="motor">
             <span class="plat">{{ data.kendaraan.plat }}</span>
-            <small class="muted">{{ [[data.kendaraan.merk, data.kendaraan.tipe].filter(Boolean).join(' ') || 'Data motor belum lengkap', data.pelanggan?.nama].filter(Boolean).join(' · ') }}</small>
+            <small class="muted">{{ [[data.kendaraan.merk, data.kendaraan.tipe].filter(Boolean).join(' ') || `Data ${kata} belum lengkap`, data.pelanggan?.nama].filter(Boolean).join(' · ') }}</small>
           </div>
           <span v-else-if="data.pelanggan">{{ data.pelanggan.nama }}</span>
           <span v-else class="muted">Pembeli umum</span>
@@ -123,7 +124,7 @@ const filter = computed(() => list.state.q || list.state.jenis || list.state.dar
         <div v-if="!list.loading.value && !list.error.value" class="kosong">
           <BIcon name="nota" :size="40" />
           <strong>{{ filter ? 'Tidak ada transaksi yang cocok' : 'Belum ada transaksi yang berjalan' }}</strong>
-          <span class="muted">{{ filter ? 'Ubah kata kunci atau filter.' : 'Mulai dengan mencatat motor yang masuk.' }}</span>
+          <span class="muted">{{ filter ? 'Ubah kata kunci atau filter.' : `Mulai dengan mencatat ${kata} yang masuk.` }}</span>
           <Button v-if="!filter" label="Papan Servis" icon="pi pi-th-large" class="mt-2" @click="router.push('/servis')" />
         </div>
       </template>

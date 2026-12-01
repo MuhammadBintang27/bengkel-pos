@@ -8,6 +8,7 @@ import BIcon from '@/components/BIcon.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import PlatInput from '@/components/PlatInput.vue'
 import { rp, tglJam } from '@/utils/format'
+import { kata, Kata } from '@/composables/useIstilah'
 
 const router = useRouter()
 const toast = useToast()
@@ -65,12 +66,12 @@ onBeforeUnmount(() => {
 // ---------------------------------------------------------------- motor masuk
 async function masuk(paksa = false) {
   if (norm(form.value.plat).length < 3) {
-    return toast.add({ severity: 'warn', summary: 'Isi plat nomor dulu', detail: 'Cukup ketik plat motor yang masuk.', life: 3500 })
+    return toast.add({ severity: 'warn', summary: 'Isi plat nomor dulu', detail: `Cukup ketik plat ${kata.value} yang masuk.`, life: 3500 })
   }
   const ada = terbuka.value.find((c) => norm(c.plat) === norm(form.value.plat))
   if (ada && !paksa) {
     return confirm.require({
-      header: 'Motor ini masih ada di papan',
+      header: `${Kata.value} ini masih ada di papan`,
       message: `${ada.plat} sudah tercatat (${ada.nomor}, ${ada.status === 'antri' ? 'antri' : ada.status === 'dikerjakan' ? 'dikerjakan' : 'siap bayar'}). Buka transaksi itu, atau tetap buat yang baru?`,
       icon: 'pi pi-exclamation-triangle',
       acceptProps: { label: 'Buka yang ada' },
@@ -125,7 +126,7 @@ const jam = (d) => new Date(d).toLocaleTimeString('id-ID', { hour: '2-digit', mi
 </script>
 
 <template>
-  <PageHeader title="Papan Servis" subtitle="Semua motor yang ada di bengkel, per tahap pengerjaan.">
+  <PageHeader title="Papan Servis" :subtitle="`Semua ${kata} yang ada di bengkel, per tahap pengerjaan.`">
     <Button severity="secondary" outlined class="btn-kasir" @click="router.push('/kasir')">
       <BIcon name="jual" :size="18" />
       <span>Kasir Sparepart</span>
@@ -138,8 +139,8 @@ const jam = (d) => new Date(d).toLocaleTimeString('id-ID', { hour: '2-digit', mi
     <span class="masuk-ico"><BIcon name="motor" :size="26" /></span>
     <div class="masuk-form">
       <div class="f-plat">
-        <label for="plat-masuk">Motor masuk</label>
-        <PlatInput ref="platInput" v-model:plat="form.plat" input-id="plat-masuk" size="large" autofocus placeholder="Ketik plat motor, lalu Enter" @enter="masuk()" />
+        <label for="plat-masuk">{{ Kata }} masuk</label>
+        <PlatInput ref="platInput" v-model:plat="form.plat" input-id="plat-masuk" size="large" autofocus :placeholder="`Ketik plat ${kata}, lalu Enter`" @enter="masuk()" />
       </div>
       <div class="f-keluhan">
         <label for="keluhan-masuk">Keluhan <span class="muted">(boleh dikosongkan)</span></label>
@@ -147,7 +148,7 @@ const jam = (d) => new Date(d).toLocaleTimeString('id-ID', { hour: '2-digit', mi
       </div>
       <Button type="submit" label="Catat" icon="pi pi-plus" size="large" :loading="masukBusy" class="f-btn" />
     </div>
-    <p class="masuk-hint muted">Cukup plat saja. Nama pemilik dan tipe motor bisa dilengkapi nanti.</p>
+    <p class="masuk-hint muted">Cukup plat saja. Nama pemilik dan tipe {{ kata }} bisa dilengkapi nanti.</p>
   </form>
 
   <Message v-if="error" severity="error" :closable="false" class="mb-4">
@@ -155,7 +156,7 @@ const jam = (d) => new Date(d).toLocaleTimeString('id-ID', { hour: '2-digit', mi
   </Message>
 
   <div class="bar-info">
-    <span v-if="data"><strong>{{ total.motor }}</strong> motor di bengkel<template v-if="data.lunas.length"> · <strong>{{ rp(total.omzet) }}</strong> dari {{ data.lunas.length }} servis lunas hari ini</template></span>
+    <span v-if="data"><strong>{{ total.motor }}</strong> {{ kata }} di bengkel<template v-if="data.lunas.length"> · <strong>{{ rp(total.omzet) }}</strong> dari {{ data.lunas.length }} servis lunas hari ini</template></span>
     <span class="muted segar">
       <template v-if="diperbarui">Diperbarui {{ jam(diperbarui) }}</template>
       <Button icon="pi pi-refresh" text rounded size="small" severity="secondary" aria-label="Muat ulang" @click="muat()" />
@@ -166,8 +167,8 @@ const jam = (d) => new Date(d).toLocaleTimeString('id-ID', { hour: '2-digit', mi
 
   <div v-else-if="kosong" class="panel kosong">
     <BIcon name="motor" :size="44" />
-    <strong>Belum ada motor di bengkel</strong>
-    <span class="muted">Ketik plat motor yang masuk di kotak di atas, lalu tekan Enter.</span>
+    <strong>Belum ada {{ kata }} di bengkel</strong>
+    <span class="muted">Ketik plat {{ kata }} yang masuk di kotak di atas, lalu tekan Enter.</span>
   </div>
 
   <div v-else-if="data" class="papan">
@@ -197,7 +198,7 @@ const jam = (d) => new Date(d).toLocaleTimeString('id-ID', { hour: '2-digit', mi
             <span v-if="kol.k !== 'lunas'" class="lama" :class="tingkat(c)"><i class="pi pi-stopwatch" /> {{ lama(c.masuk_at) }}</span>
             <span v-else class="lama">{{ jam(c.lunas_at) }}</span>
           </div>
-          <div class="motor" :class="{ muted: !c.motor }">{{ c.motor || 'Data motor belum lengkap' }}</div>
+          <div class="motor" :class="{ muted: !c.motor }">{{ c.motor || `Data ${kata} belum lengkap` }}</div>
           <div v-if="c.pemilik" class="pemilik muted"><i class="pi pi-user" /> {{ c.pemilik }}</div>
           <p v-if="c.keluhan && kol.k !== 'lunas'" class="keluhan">{{ c.keluhan }}</p>
 
@@ -214,7 +215,7 @@ const jam = (d) => new Date(d).toLocaleTimeString('id-ID', { hour: '2-digit', mi
           </div>
         </article>
 
-        <p v-if="!data[kol.k].length" class="k-kosong muted">Tidak ada motor</p>
+        <p v-if="!data[kol.k].length" class="k-kosong muted">Tidak ada {{ kata }}</p>
       </div>
     </section>
   </div>

@@ -6,6 +6,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import StatCard from '@/components/StatCard.vue'
 import { useAuthStore } from '@/stores/auth'
 import { rp } from '@/utils/format'
+import { kata, Kata } from '@/composables/useIstilah'
 
 const auth = useAuthStore()
 const d = ref(null)
@@ -18,7 +19,7 @@ const sapaan = computed(() => {
 const tanggal = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
 const AKSI = [
-  { label: 'Papan Servis', desc: 'Motor di bengkel dan motor masuk', icon: 'servis', to: '/servis' },
+  { label: 'Papan Servis', get desc() { return `${Kata.value} di bengkel dan ${kata.value} masuk` }, icon: 'servis', to: '/servis' },
   { label: 'Kasir Sparepart', desc: 'Jual sparepart tanpa servis', icon: 'jual', to: '/kasir' },
   { label: 'Terima Barang', desc: 'Barang datang dari supplier', icon: 'truk', to: '/pembelian/baru' },
   { label: 'Riwayat Servis', desc: 'Cari riwayat per plat nomor', icon: 'motor', to: '/riwayat' },

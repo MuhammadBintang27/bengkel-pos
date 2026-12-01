@@ -7,6 +7,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import PlatInput from '@/components/PlatInput.vue'
 import StatCard from '@/components/StatCard.vue'
 import { qty, rp, STATUS, tgl } from '@/utils/format'
+import { kata, Kata } from '@/composables/useIstilah'
 
 const route = useRoute()
 const plat = ref('')
@@ -58,32 +59,32 @@ const motor = (k) => [k.merk, k.tipe, k.tahun, k.warna].filter(Boolean).join(' '
 </script>
 
 <template>
-  <PageHeader title="Riwayat Servis" subtitle="Cari motor dengan plat nomor untuk melihat semua servis sebelumnya." />
+  <PageHeader title="Riwayat Servis" :subtitle="`Cari ${kata} dengan plat nomor untuk melihat semua servis sebelumnya.`" />
 
   <div class="panel cari">
     <PlatInput v-model:plat="plat" placeholder="Ketik plat nomor atau nama pemilik..." @pilih="pilih" />
   </div>
 
   <Message v-if="error" severity="error" :closable="false" class="mt">{{ error }}</Message>
-  <Message v-else-if="tidakAda" severity="info" :closable="false" class="mt">Motor dengan plat {{ plat }} belum pernah masuk bengkel.</Message>
+  <Message v-else-if="tidakAda" severity="info" :closable="false" class="mt">{{ Kata }} dengan plat {{ plat }} belum pernah masuk bengkel.</Message>
   <div v-else-if="memuat" class="susun"><Skeleton height="96px" border-radius="12px" /><Skeleton height="160px" border-radius="12px" /></div>
 
   <div v-else-if="!d" class="panel kosong">
     <BIcon name="motor" :size="40" />
-    <strong>Pilih motor dulu</strong>
-    <span class="muted">Ketik plat nomor di atas, lalu pilih motornya dari daftar.</span>
+    <strong>Pilih {{ kata }} dulu</strong>
+    <span class="muted">Ketik plat nomor di atas, lalu pilih {{ kata }}nya dari daftar.</span>
   </div>
 
   <div v-else class="susun">
     <section class="stats">
-      <StatCard icon="motor" :label="d.kendaraan.pemilik ? `Milik ${d.kendaraan.pemilik}` : 'Pemilik belum dicatat'" :value="d.kendaraan.plat" :hint="[motor(d.kendaraan), d.kendaraan.telepon].filter(Boolean).join(' · ') || 'Data motor belum lengkap'" />
+      <StatCard icon="motor" :label="d.kendaraan.pemilik ? `Milik ${d.kendaraan.pemilik}` : 'Pemilik belum dicatat'" :value="d.kendaraan.plat" :hint="[motor(d.kendaraan), d.kendaraan.telepon].filter(Boolean).join(' · ') || `Data ${kata} belum lengkap`" />
       <StatCard icon="servis" label="Jumlah kunjungan" :value="d.kunjungan" hint="Servis yang tidak dibatalkan" tone="green" />
       <StatCard icon="riwayat" label="KM terakhir" :value="d.km_terakhir != null ? qty(d.km_terakhir) : '-'" hint="Dari servis terbaru yang mencatat KM" tone="orange" />
     </section>
 
     <div v-if="!d.riwayat.length" class="panel kosong">
       <strong>Belum ada riwayat servis</strong>
-      <span class="muted">Motor ini sudah terdaftar tetapi belum pernah diservis.</span>
+      <span class="muted">{{ Kata }} ini sudah terdaftar tetapi belum pernah diservis.</span>
     </div>
 
     <ol v-if="d.riwayat.length" class="garis">

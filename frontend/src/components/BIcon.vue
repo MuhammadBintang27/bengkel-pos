@@ -1,4 +1,7 @@
 <script setup>
+import { computed } from 'vue'
+import { jenis } from '@/composables/useIstilah'
+
 // Ikon garis bertema bengkel (24×24, warna ikut currentColor). Pakai: <BIcon name="motor" />
 const props = defineProps({ name: { type: String, required: true }, size: { type: [Number, String], default: 20 } })
 
@@ -22,6 +25,13 @@ const ICONS = {
     ['path', { d: 'M5.5 16.5L8.3 11.5H15' }],
     ['path', { d: 'M8.5 16.5h5.5l2.4-5' }],
     ['path', { d: 'M7 11.5l1.2-2.2h3.6' }],
+  ],
+  // Mobil tampak samping
+  mobil: [
+    ['path', { d: 'M5 16.5H2.5v-4L5 11.5 7.5 7h8l3.5 4.5 2.5 1v4H19M9 16.5h6' }],
+    ['path', { d: 'M5 11.5h14M11.5 7v4.5' }],
+    ['circle', { cx: 7, cy: 16.5, r: 2 }],
+    ['circle', { cx: 17, cy: 16.5, r: 2 }],
   ],
   // Kunci pas + obeng
   servis: [
@@ -130,7 +140,8 @@ const ICONS = {
   ],
 }
 
-const icon = () => ICONS[props.name] || ICONS.sparepart
+// "motor" dipakai sebagai ikon kendaraan: bengkel mobil melihat gambar mobil.
+const icon = computed(() => ICONS[props.name === 'motor' && jenis.value === 'mobil' ? 'mobil' : props.name] || ICONS.sparepart)
 </script>
 
 <template>
@@ -146,7 +157,7 @@ const icon = () => ICONS[props.name] || ICONS.sparepart
     aria-hidden="true"
     class="bicon"
   >
-    <component :is="tag" v-for="([tag, attrs], i) in icon()" :key="i" v-bind="attrs" />
+    <component :is="tag" v-for="([tag, attrs], i) in icon" :key="i" v-bind="attrs" />
   </svg>
 </template>
 

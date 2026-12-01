@@ -67,7 +67,7 @@ class TransaksiController extends Controller
 
         if ($d['jenis'] === 'servis' && empty($d['kendaraan_id'])) {
             if (strlen(Kendaraan::normalPlat($d['plat'] ?? '')) < 3) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['plat' => 'Isi plat nomor motor yang masuk.']);
+                throw \Illuminate\Validation\ValidationException::withMessages(['plat' => 'Isi plat nomor '.\App\Models\Pengaturan::istilah().' yang masuk.']);
             }
         }
 

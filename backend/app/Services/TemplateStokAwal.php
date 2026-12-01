@@ -30,7 +30,7 @@ class TemplateStokAwal
         'merk' => ['MEREK', false, 16, 'Merek/pabrikan (opsional).', 'NGK', 'Yamalube'],
         'kode' => ['KODE', false, 14, 'Kode barang (opsional). Kosong = dibuat otomatis. Tidak boleh sama dengan kode yang sudah ada.', '', ''],
         'part_number' => ['PART_NUMBER', false, 18, 'Nomor part pabrikan (opsional).', 'CPR9EA-9', ''],
-        'kompatibel' => ['KOMPATIBEL', false, 28, 'Motor yang cocok (opsional), bebas diketik.', 'Honda Beat, Vario, Scoopy', 'Yamaha Mio, Fino'],
+        'kompatibel' => ['KOMPATIBEL', false, 28, 'Kendaraan yang cocok (opsional), bebas diketik.', 'Honda Beat, Vario, Scoopy', 'Yamaha Mio, Fino'],
         'satuan' => ['SATUAN*', true, 14, 'Satuan terkecil/dasar barang. Pilih dari dropdown atau ketik baru. Contoh: pcs, liter, botol.', 'pcs', 'botol'],
         'satuan_besar' => ['SATUAN_BESAR', false, 14, 'Opsional. Kemasan besar bila barang juga dibeli/dijual per box atau dus.', 'box', 'dus'],
         'isi_besar' => ['ISI_BESAR', false, 12, 'Wajib jika SATUAN_BESAR diisi. Isi satuan dasar dalam 1 satuan besar. Contoh: 10 (1 box = 10 pcs).', 10, 12],
@@ -45,12 +45,22 @@ class TemplateStokAwal
     ];
 
     private const KATEGORI_UMUM = ['Oli & Pelumas', 'Busi & Kelistrikan', 'Ban & Velg', 'Rem', 'Filter', 'Aki', 'Rantai & Gir', 'Kopling & Transmisi', 'Lampu', 'Aksesoris', 'Lain-lain'];
+    private const KATEGORI_MOBIL = ['Oli & Pelumas', 'Busi & Kelistrikan', 'Ban & Velg', 'Rem', 'Filter', 'Aki', 'AC', 'Radiator & Pendingin', 'Suspensi', 'Kopling & Transmisi', 'Lampu', 'Aksesoris', 'Lain-lain'];
+
+    /** Pengganti [contoh 1, contoh 2] untuk bengkel mobil. */
+    private const CONTOH_MOBIL = [
+        'nama' => ['Busi Denso K20TT', 'Oli Mesin TMO 10W-40 4L'],
+        'merk' => ['Denso', 'TMO'],
+        'part_number' => ['K20TT', ''],
+        'kompatibel' => ['Avanza, Xenia, Rush', 'Innova, Fortuner'],
+    ];
+
     private const SATUAN_UMUM = ['pcs', 'set', 'pasang', 'botol', 'kaleng', 'liter', 'meter', 'unit', 'box', 'dus'];
 
     /** Nama contoh yang dilewati saat impor (hanya bila CATATAN masih "CONTOH"), supaya lupa menghapus tidak membuat barang palsu. */
     public static function namaContoh(): array
     {
-        return [self::KOLOM['nama'][4], self::KOLOM['nama'][5]];
+        return [self::KOLOM['nama'][4], self::KOLOM['nama'][5], ...self::CONTOH_MOBIL['nama']];
     }
 
     public static function penjelasanNama(): string
@@ -65,14 +75,19 @@ class TemplateStokAwal
     }
 
     /** @param  string[]  $kategori  @param  string[]  $satuan  @param  string[]  $rak  master yang sudah ada, digabung dengan daftar umum. */
-    public function buat(array $kategori, array $satuan, array $rak): Spreadsheet
+    public function buat(array $kategori, array $satuan, array $rak, string $jenis = 'motor'): Spreadsheet
     {
+        $umum = match ($jenis) {
+            'mobil' => self::KATEGORI_MOBIL,
+            'keduanya' => array_merge(self::KATEGORI_UMUM, self::KATEGORI_MOBIL),
+            default => self::KATEGORI_UMUM,
+        };
         $book = new Spreadsheet();
         $this->petunjuk($book->getActiveSheet());
         $barang = $book->createSheet();
         $ref = $book->createSheet();
-        $akhir = $this->referensi($ref, $this->gabung(self::KATEGORI_UMUM, $kategori), $this->gabung(self::SATUAN_UMUM, $satuan), $this->gabung([], $rak));
-        $this->barang($barang, $akhir);
+        $akhir = $this->referensi($ref, $this->gabung($umum, $kategori), $this->gabung(self::SATUAN_UMUM, $satuan), $this->gabung([], $rak));
+        $this->barang($barang, $akhir, $jenis === 'mobil' ? self::CONTOH_MOBIL : []);
         $ref->setSheetState(Worksheet::SHEETSTATE_HIDDEN);
         $book->setActiveSheetIndex(0);
 
@@ -166,7 +181,7 @@ class TemplateStokAwal
         return [max(count($kategori), 1) + 1, max(count($satuan), 1) + 1, max(count($rak), 1) + 1];
     }
 
-    private function barang(Worksheet $s, array $akhirReferensi): void
+    private function barang(Worksheet $s, array $akhirReferensi, array $ganti): void
     {
         $s->setTitle(self::SHEET);
         $n = count(self::KOLOM);
@@ -182,6 +197,7 @@ class TemplateStokAwal
         $i = 0;
         foreach (self::KOLOM as $kunci => [$judul, $b, $c, $hint, $contoh1, $contoh2]) {
             $i++;
+            [$contoh1, $contoh2] = $ganti[$kunci] ?? [$contoh1, $contoh2];
             $kol = Coordinate::stringFromColumnIndex($i);
             $wajib = $b;
             $lebar = $c;

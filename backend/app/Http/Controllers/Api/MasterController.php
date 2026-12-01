@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Kendaraan;
+use App\Models\Pengaturan;
 use App\Models\Transaksi;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
@@ -51,6 +52,9 @@ class MasterController extends Controller
         $fields = array_map(function ($f) {
             $o = $f['options'] ?? null;
             $out = array_intersect_key($f, array_flip(['key', 'label', 'type', 'table', 'hint', 'placeholder', 'default', 'suggest', 'show', 'when']));
+            if (($f['suggest'] ?? null) === 'merk') {
+                $out['suggest'] = Pengaturan::merk();
+            }
             $out['required'] = in_array('required', $f['rules'], true) || (($f['type'] ?? '') === 'password') || collect($f['rules'])->contains(fn ($x) => is_string($x) && str_starts_with($x, 'required_if'));
             if (is_array($o) && isset($o['model'])) {
                 $out['remote'] = $this->jenisUntuk($o['model']);

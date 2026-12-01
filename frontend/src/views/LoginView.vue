@@ -6,6 +6,7 @@ import BIcon from '@/components/BIcon.vue'
 import TunasLogo from '@/components/TunasLogo.vue'
 import { applyTheme, loadCachedTampilan } from '@/composables/useAppTheme'
 import { useAuthStore } from '@/stores/auth'
+import { kata } from '@/composables/useIstilah'
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -52,7 +53,7 @@ async function submit() {
           <TunasLogo :size="56" class="hero-logo" />
           <span>Tunas Bengkel</span>
         </div>
-        <h2>Kelola bengkel motor dalam satu tempat</h2>
+        <h2>Kelola bengkel {{ kata }} dalam satu tempat</h2>
         <ul>
           <li><span class="li-ico"><BIcon name="motor" :size="22" /></span> Servis, penjualan sparepart, dan nota</li>
           <li><span class="li-ico"><BIcon name="stok" :size="22" /></span> Stok dan penerimaan barang dari supplier</li>

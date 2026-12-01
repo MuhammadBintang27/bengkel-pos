@@ -15,6 +15,9 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // Dipakai seeder saat instalasi baru: motor, mobil, atau keduanya. Setelah itu diubah di menu Pengaturan.
+    'jenis_bengkel' => env('JENIS_BENGKEL', 'motor'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

@@ -10,6 +10,7 @@ import TableSkeleton from '@/components/TableSkeleton.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { usePagedList } from '@/composables/usePagedList'
 import { qty, rp } from '@/utils/format'
+import { kata } from '@/composables/useIstilah'
 
 const router = useRouter()
 const route = useRoute()
@@ -77,7 +78,7 @@ function hapus(r) {
     <div class="toolbar">
       <IconField class="cari">
         <InputIcon class="pi pi-search" />
-        <InputText v-model="list.state.q" placeholder="Cari nama, kode, merk, motor, atau scan barcode..." fluid aria-label="Cari sparepart" @input="list.search" />
+        <InputText v-model="list.state.q" :placeholder="`Cari nama, kode, merk, ${kata}, atau scan barcode...`" fluid aria-label="Cari sparepart" @input="list.search" />
       </IconField>
       <Select v-model="list.state.kategori_id" :options="kategori" option-label="nama" option-value="id" placeholder="Semua kategori" show-clear class="filter" aria-label="Kategori" />
       <Select v-model="list.state.rak_id" :options="opsiRak" option-label="nama" option-value="id" placeholder="Semua rak" show-clear filter class="filter" aria-label="Rak" />

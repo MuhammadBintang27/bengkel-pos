@@ -5,6 +5,7 @@ import { errMsg, get } from '@/api/http'
 import TunasLogo from '@/components/TunasLogo.vue'
 import { useAuthStore } from '@/stores/auth'
 import { METODE, qty, rp, tglJam } from '@/utils/format'
+import { Kata } from '@/composables/useIstilah'
 
 // Halaman cetak: tanpa menu aplikasi. Ukuran kertas dari Pengaturan (58 mm, 80 mm, atau A5).
 const route = useRoute()
@@ -80,7 +81,7 @@ function gantiUkuran(u) {
         <div><dt>Tanggal</dt><dd>{{ waktu }}</dd></div>
         <div><dt>Kasir</dt><dd>{{ t.user?.nama }}</dd></div>
         <template v-if="t.kendaraan">
-          <div><dt>Motor</dt><dd>{{ [t.kendaraan.plat, [t.kendaraan.merk, t.kendaraan.tipe].filter(Boolean).join(' ')].filter(Boolean).join(' · ') }}</dd></div>
+          <div><dt>{{ Kata }}</dt><dd>{{ [t.kendaraan.plat, [t.kendaraan.merk, t.kendaraan.tipe].filter(Boolean).join(' ')].filter(Boolean).join(' · ') }}</dd></div>
           <div v-if="t.km != null"><dt>KM</dt><dd>{{ qty(t.km) }}</dd></div>
         </template>
         <div v-if="pemilik"><dt>Pelanggan</dt><dd>{{ pemilik.nama }}</dd></div>

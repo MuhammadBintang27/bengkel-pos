@@ -64,6 +64,6 @@ class AuthController extends Controller
     public function tampilan()
     {
         return response()->json(['data' => array_intersect_key(Pengaturan::semua(),
-            array_flip(['nama_bengkel', 'logo', 'tema', 'warna', 'mode']))]);
+            array_flip(['nama_bengkel', 'logo', 'tema', 'warna', 'mode', 'jenis_bengkel']))]);
     }
 }

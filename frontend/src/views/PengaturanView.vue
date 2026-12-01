@@ -11,8 +11,9 @@ import StatCard from '@/components/StatCard.vue'
 import TunasLogo from '@/components/TunasLogo.vue'
 import { applyTheme, isHex, MODES, PRIMARY_COLORS, THEMES } from '@/composables/useAppTheme'
 import { useAuthStore } from '@/stores/auth'
+import { JENIS } from '@/composables/useIstilah'
 
-const KEYS = ['nama_bengkel', 'alamat', 'telepon', 'logo', 'footer_nota', 'ukuran_nota', 'tema', 'warna', 'mode']
+const KEYS = ['nama_bengkel', 'alamat', 'telepon', 'logo', 'footer_nota', 'ukuran_nota', 'tema', 'warna', 'mode', 'jenis_bengkel']
 const UKURAN = [
   { label: 'Thermal 58 mm', value: '58' },
   { label: 'Thermal 80 mm', value: '80' },
@@ -51,7 +52,7 @@ onMounted(async () => {
 
 // Pratinjau langsung tanpa menyimpan.
 watch(
-  () => [form.tema, form.warna, form.mode],
+  () => [form.tema, form.warna, form.mode, form.jenis_bengkel],
   () => tersimpan.value && applyTheme({ ...form }, { persist: false }),
 )
 
@@ -245,6 +246,11 @@ function pilihLogo(e) {
           <label for="nama">Nama bengkel <span class="req">*</span></label>
           <InputText id="nama" v-model="form.nama_bengkel" maxlength="80" :invalid="!!errors.nama_bengkel" fluid />
           <small v-if="errors.nama_bengkel" class="err">{{ errors.nama_bengkel }}</small>
+        </div>
+        <div class="field">
+          <label>Jenis bengkel</label>
+          <SelectButton v-model="form.jenis_bengkel" :options="JENIS" option-label="label" option-value="value" :allow-empty="false" fluid />
+          <small class="hint">Menentukan istilah, ikon, saran merek, dan template impor. Data yang sudah ada tidak berubah.</small>
         </div>
         <div class="field">
           <label>Logo</label>
