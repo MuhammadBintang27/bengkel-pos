@@ -41,6 +41,7 @@ APP_LOCALE=id
 APP_TIMEZONE=Asia/Jakarta
 LOG_STACK=daily
 JENIS_BENGKEL=motor            # motor | mobil | keduanya
+MAKS_CABANG=1                  # jumlah cabang sesuai paket klien
 DB_CONNECTION=mysql
 DB_DATABASE=majumotor
 DB_USERNAME=majumotor
@@ -60,6 +61,10 @@ php artisan config:cache && php artisan route:cache
 Arahkan nginx ke `/srv/bengkel/klien/majumotor/public` (konfigurasi Laravel standar) dan pasang HTTPS dengan certbot.
 
 **Segera login dan ganti password `owner`.** Password awalnya sama di setiap instalasi baru.
+
+## Menambah jatah cabang
+
+Ubah `MAKS_CABANG` di `.env` klien, lalu `php artisan config:cache`. Menu **Cabang** muncul untuk owner cabang pertama bila jatahnya lebih dari 1.
 
 ## Backup harian
 

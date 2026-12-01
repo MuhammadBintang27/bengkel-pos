@@ -21,6 +21,7 @@ PHP 8.2+ (ekstensi `pdo_mysql`, `mbstring`, `openssl`, `fileinfo`, `gd`, `intl`,
    APP_TIMEZONE=Asia/Jakarta
    LOG_STACK=daily
    JENIS_BENGKEL=motor
+   MAKS_CABANG=1
    DB_CONNECTION=mysql
    DB_DATABASE=...
    DB_USERNAME=...
