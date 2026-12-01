@@ -2,6 +2,8 @@
 
 Sistem kasir, servis, stok, pembelian, dan komisi mekanik untuk satu bengkel motor. Satu codebase yang bisa dipasang **lokal** (PC kasir) maupun di **shared hosting**.
 
+> Rencana dukungan banyak cabang ada di [§15](#15-cabang-rencana-belum-dibuat) (belum dibuat). Pemasangan terkini: [deploy/](deploy/README.md) untuk server, [tauri/](tauri/README.md) untuk aplikasi desktop.
+
 ## 1. Tujuan
 - Mencatat motor masuk, jasa, sparepart, mekanik, dan pembayaran dalam satu alur.
 - Melayani **penjualan sparepart langsung** (tanpa servis) di alur yang sama.
@@ -402,3 +404,85 @@ frontend/                         Vue 3 SPA
 | Bayar supplier | Belum diketahui. Lunas **dan** tempo sama-sama didukung | Sudah di §6.3 |
 | Ukuran nota | Belum diketahui. Dipilih di Pengaturan (58 mm / 80 mm / A5), default **58 mm** | Ganti kapan saja tanpa ubah kode |
 | Perangkat mekanik | HP masing-masing | Halaman mekanik wajib nyaman di layar HP; HP harus satu Wi-Fi dengan PC kasir (deploy lokal) atau pakai hosting |
+
+## 15. Cabang (rencana, belum dibuat)
+
+Bagian ini **belum ada di kode**. §1–§14 menjelaskan aplikasi satu bengkel; saat cabang dibuat, bagian ini yang menggantikan bila berbeda.
+
+### 15.1 Prinsip
+- **Satu database per klien.** Di dalamnya selalu ada tabel cabang. Bengkel single = klien dengan **satu cabang** dan menu cabang disembunyikan. Tidak ada versi aplikasi terpisah.
+- **Daftar barang satu, dipakai semua cabang.** Stok, modal (HPP), harga jual, stok minimum, dan rak milik tiap cabang.
+- Setiap cabang punya **pemilik**. Cabang bisa sepemilik atau beda pemilik (mitra/waralaba di bawah satu nama). Bengkel yang berdiri sendiri tetap jadi klien terpisah.
+- Banyak cabang hanya untuk pemasangan di server (VPS atau hosting). Paket lokal (`.exe`) tetap satu cabang.
+
+### 15.2 Peran dan akses
+| Peran | Boleh |
+|---|---|
+| **Pusat** | Melihat laporan per cabang dan gabungan. Tidak mengubah data cabang |
+| **Owner cabang** | Semua urusan cabangnya: harga, stok, pembelian, pengguna, mekanik, saldo, laporan |
+| **Kasir** | Transaksi dan penerimaan di cabangnya; meminta dan menerima transfer; melihat stok cabang lain **tanpa modal** |
+| **Mekanik** | Pekerjaan dan saldonya sendiri, satu cabang |
+
+- Pembatasan cabang diterapkan di API, bukan hanya di layar.
+- Untuk cabang beda pemilik: pusat melihat stoknya (keperluan transfer); omzet diatur per cabang; modal, laba, kas, dan komisi tertutup kecuali diizinkan pemiliknya.
+- Laporan gabungan hanya menjumlahkan cabang sepemilik, dan transfer antar sepemilik bukan omzet.
+
+### 15.3 Data
+| Bersama | Per cabang |
+|---|---|
+| Barang, satuan, isi, barcode | Stok, HPP, harga jual per satuan, stok minimum, rak, aktif |
+| Daftar jasa dan harga standar | Harga jasa bila berbeda dari standar |
+| Supplier, pelanggan, kendaraan | Transaksi, penerimaan, kartu stok, nomor dokumen |
+| Daftar akun | Kas dan jurnal |
+| Tampilan aplikasi | Nama, alamat, telepon di nota; jenis bengkel; mekanik, komisi, pengguna |
+
+Aturan daftar barang:
+- Cabang boleh **langsung menambah** barang. Sebelum disimpan ditampilkan barang bernama mirip agar tidak dobel.
+- Nama, kode, dan satuan berdampak ke semua cabang, jadi hanya diubah oleh cabang pembuat atau pusat. Satuan yang sudah dipakai transaksi tidak boleh diubah.
+- Barang tanpa harga jual di suatu cabang tidak bisa dijual di sana dan tidak muncul di kasirnya.
+- Menghapus di satu cabang hanya menonaktifkan di cabang itu.
+
+### 15.4 Perubahan skema
+| Tabel | Perubahan |
+|---|---|
+| `pemiliks` (baru) | `nama` |
+| `cabangs` (baru) | `kode` (unik), `nama`, `alamat`?, `telepon`?, `pemilik_id`, `jenis` (motor/mobil/keduanya), `aktif` |
+| `users` | tambah `cabang_id`? (kosong = pusat) dan peran `pusat` |
+| `spareparts` | kolom `stok`, `stok_min`, `hpp`, `rak_id` pindah ke `sparepart_cabangs`; tambah `cabang_pembuat_id` |
+| `sparepart_cabangs` (baru) | `sparepart_id`, `cabang_id`, `stok`, `stok_min`, `hpp`, `rak_id`?, `aktif`; unik (`sparepart_id`, `cabang_id`) |
+| `harga_cabangs` (baru) | `sparepart_satuan_id`, `cabang_id`, `harga_jual` (menggantikan `sparepart_satuans.harga_jual`) |
+| `jasa_cabangs` (baru) | `jasa_id`, `cabang_id`, `harga` |
+| `raks`, `mekaniks`, `transaksis`, `pembelians`, `stok_mutasis`, `pencairans`, `jurnals` | tambah `cabang_id` |
+| `transfers` (baru) | `nomor`, `dari_cabang_id`, `ke_cabang_id`, `status`, pengguna dan waktu tiap tahap, `catatan`? |
+| `transfer_items` (baru) | `transfer_id`, `sparepart_id`, `satuan`, `isi`, `qty_diminta`, `qty_dikirim`, `qty_diterima`, `hpp` |
+
+- Nomor dokumen memuat kode cabang (`INV-{KODE}-YYYYMMDD-NNN`); nomor lama tidak diubah.
+- Migrasi data lama: dibuat satu pemilik dan satu cabang "Pusat", semua data dimasukkan ke sana.
+
+### 15.5 Transfer sepemilik
+Alur: **diminta → disetujui → dikirim → diterima**, atau **ditolak** / **batal** (hanya sebelum dikirim). Cabang pengirim boleh langsung mengirim tanpa permintaan.
+
+1. Kasir melihat stok cabang lain, meminta barang dan jumlah.
+2. Pengirim menyetujui (boleh mengubah jumlah) atau menolak.
+3. **Kirim:** stok pengirim berkurang; nilainya (HPP pengirim) tercatat sebagai persediaan dalam perjalanan.
+4. **Terima:** stok penerima bertambah, HPP rata-rata dihitung ulang. Bila harga jual belum ada, diisi usulan dari harga pengirim dan boleh diubah.
+5. Diterima kurang dari dikirim: selisih dicatat, diselesaikan sebagai kembali ke pengirim atau hilang.
+
+Tidak ada pembayaran. Ongkos kirim dicatat sebagai pengeluaran cabang yang menanggung. Stok tetap tidak boleh minus, dan barang dalam perjalanan tidak bisa dijual.
+
+### 15.6 Transfer beda pemilik (ditunda)
+Diperlakukan sebagai jual-beli: harga transfer, penjualan di pengirim, pembelian di penerima, bayar langsung atau tempo, hutang-piutang antar cabang. Dibuat hanya bila ada klien yang membutuhkan; kolom `pemilik_id` sudah disiapkan sejak awal.
+
+### 15.7 Tahapan
+1. Tabel pemilik dan cabang, `cabang_id` di semua data, pemisahan stok dan harga. Klien satu cabang tampak sama seperti sekarang.
+2. Pengelolaan cabang, hak akses per cabang, peran pusat dan laporan per cabang.
+3. Cek stok antar cabang dan transfer sepemilik.
+4. Batas jumlah cabang per paket.
+5. Transfer beda pemilik.
+
+### 15.8 Belum diputuskan
+| Topik | Usulan |
+|---|---|
+| Satu jasa dikerjakan beberapa mekanik | Satu baris jasa, tiap mekanik punya porsi (total 100%, default rata); komisi = harga setelah diskon × porsi × persen mekanik. Tidak bergantung pada cabang |
+| Riwayat pelanggan antar cabang beda pemilik | Tidak dibagikan kecuali disepakati |
+| Laporan motor dibanding mobil | Tambah penanda jenis di kendaraan bila diminta |
