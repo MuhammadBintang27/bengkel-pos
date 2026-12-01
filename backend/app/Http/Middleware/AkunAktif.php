@@ -12,7 +12,8 @@ class AkunAktif
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if ($request->user() && ! $request->user()->aktif) {
+        $u = $request->user();
+        if ($u && (! $u->aktif || ($u->cabang_id && $u->cabang?->aktif === false))) {
             Auth::guard('web')->logout();
             $request->session()->invalidate();
             abort(401, 'Akun Anda dinonaktifkan.');

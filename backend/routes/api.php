@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AkuntansiController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BackupController;
+use App\Http\Controllers\Api\CabangController;
 use App\Http\Controllers\Api\CariController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\ImporSparepartController;
@@ -24,7 +25,12 @@ use Illuminate\Support\Facades\Route;
 Route::get('tampilan', [AuthController::class, 'tampilan']);
 Route::post('login', [AuthController::class, 'login'])->middleware('throttle:10,1');
 
-Route::middleware(['auth:sanctum', 'aktif'])->group(function () {
+Route::middleware(['auth:sanctum', 'aktif', 'cabang'])->group(function () {
+    Route::get('cabang', [CabangController::class, 'index']);
+    Route::get('cabang/ringkasan', [CabangController::class, 'ringkasan']);
+    Route::get('cabang/stok', [CabangController::class, 'stok'])->middleware('role:kasir');
+    Route::post('cabang', [CabangController::class, 'store']);
+    Route::put('cabang/{id}', [CabangController::class, 'update'])->whereNumber('id');
     Route::post('logout', [AuthController::class, 'logout']);
     Route::get('me', [AuthController::class, 'me']);
     Route::post('ganti-password', [AuthController::class, 'gantiPassword']);

@@ -61,7 +61,7 @@ class CariController extends Controller
         $dengan = function ($daftar) use ($beli, $bentuk) {
             $peta = ! $beli || $daftar->isEmpty() ? collect() : PembelianItem::with('pembelian:id,diterima_at')
                 ->whereIn('id', PembelianItem::selectRaw('max(pembelian_items.id)')
-                    ->join('pembelians', 'pembelians.id', '=', 'pembelian_items.pembelian_id')->where('pembelians.status', 'diterima')
+                    ->join('pembelians', 'pembelians.id', '=', 'pembelian_items.pembelian_id')->where('pembelians.status', 'diterima')->where('pembelians.cabang_id', \App\Models\Cabang::aktifId())
                     ->whereIn('pembelian_items.sparepart_id', $daftar->pluck('id'))->groupBy('pembelian_items.sparepart_id'))
                 ->get()->keyBy('sparepart_id');
 

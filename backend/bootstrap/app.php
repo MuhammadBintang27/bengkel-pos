@@ -18,6 +18,7 @@ $app = Application::configure(basePath: dirname(__DIR__))
             'role' => \App\Http\Middleware\Role::class,
             'aktif' => \App\Http\Middleware\AkunAktif::class,
             'lisensi' => \App\Http\Middleware\Lisensi::class,
+            'cabang' => \App\Http\Middleware\PilihCabang::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

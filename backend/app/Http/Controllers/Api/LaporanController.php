@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Cabang;
 use App\Models\Pembelian;
 use App\Models\Sparepart;
 use App\Models\Transaksi;
@@ -41,7 +42,7 @@ class LaporanController extends Controller
             ],
             'grafik' => ['per' => $harian ? 'hari' : 'bulan', 'data' => $grafik],
             'komisi_mekanik' => DB::table('transaksi_jasas as j')->join('transaksis as t', 't.id', '=', 'j.transaksi_id')->join('transaksi_jasa_mekaniks as jm', 'jm.transaksi_jasa_id', '=', 'j.id')->join('mekaniks as m', 'm.id', '=', 'jm.mekanik_id')
-                ->where('t.status', 'lunas')->whereBetween('t.lunas_at', [$dari, $sampai])
+                ->where('t.cabang_id', Cabang::aktifId())->where('t.status', 'lunas')->whereBetween('t.lunas_at', [$dari, $sampai])
                 ->groupBy('m.id', 'm.nama')->orderByDesc(DB::raw('sum(jm.komisi)'))
                 ->selectRaw('m.nama, count(*) as jasa, sum(jm.komisi) as komisi')->get()
                 ->map(fn ($x) => ['nama' => $x->nama, 'jasa' => (int) $x->jasa, 'komisi' => (int) $x->komisi])->values(),
@@ -58,7 +59,7 @@ class LaporanController extends Controller
     private function terlaris(Carbon $dari, Carbon $sampai)
     {
         $rows = DB::table('transaksi_spareparts as p')->join('transaksis as t', 't.id', '=', 'p.transaksi_id')
-            ->where('t.status', 'lunas')->whereBetween('t.lunas_at', [$dari, $sampai])
+            ->where('t.cabang_id', Cabang::aktifId())->where('t.status', 'lunas')->whereBetween('t.lunas_at', [$dari, $sampai])
             ->groupBy('p.sparepart_id')->orderByDesc(DB::raw('sum(p.qty_dasar)'))->limit(10)
             ->selectRaw('p.sparepart_id, sum(p.qty_dasar) as qty, sum(round(p.qty * p.harga) - p.diskon) as nilai')->get();
 

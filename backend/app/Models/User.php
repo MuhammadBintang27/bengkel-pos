@@ -11,7 +11,12 @@ class User extends Authenticatable
 {
     use HasApiTokens, MilikCabang;
 
-    public const ROLES = ['owner', 'kasir', 'mekanik'];
+    public const ROLES = ['owner', 'kasir', 'mekanik', 'pusat'];
+
+    protected static function disaringCabang(): bool
+    {
+        return false;
+    }
 
     protected $fillable = ['nama', 'username', 'password', 'role', 'mekanik_id', 'aktif', 'harus_ganti_password', 'cabang_id'];
 
@@ -29,8 +34,20 @@ class User extends Authenticatable
         return $this->belongsTo(Mekanik::class);
     }
 
+    /** Boleh melihat semua yang dilihat owner. Perubahan oleh akun pusat ditahan middleware PilihCabang. */
     public function isOwner(): bool
     {
-        return $this->role === 'owner';
+        return in_array($this->role, ['owner', 'pusat'], true);
+    }
+
+    public function isPusat(): bool
+    {
+        return $this->role === 'pusat';
+    }
+
+    /** Pengelola daftar cabang: akun pusat, atau owner cabang pertama. */
+    public function isAdminJaringan(): bool
+    {
+        return $this->isPusat() || ($this->role === 'owner' && ($this->cabang_id === null || $this->cabang_id === Cabang::utamaId()));
     }
 }

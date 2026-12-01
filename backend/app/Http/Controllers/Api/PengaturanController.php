@@ -40,7 +40,7 @@ class PengaturanController extends Controller
             'tema' => 'Tema', 'warna' => 'Warna utama', 'mode' => 'Mode', 'logo' => 'Logo', 'jenis_bengkel' => 'Jenis bengkel',
         ]);
 
-        Pengaturan::simpan(array_map(fn ($v) => $v ?? '', $data));
+        Pengaturan::simpan(array_map(fn ($v) => $v ?? '', $data), $request->user()->isAdminJaringan());
 
         return response()->json(['data' => Pengaturan::semua(), 'message' => 'Pengaturan tersimpan.']);
     }

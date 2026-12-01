@@ -122,7 +122,7 @@ class AkuntansiController extends Controller
     private function saldoAkun(?string $dari, string $sampai)
     {
         $tot = JurnalBaris::query()->join('jurnals', 'jurnals.id', '=', 'jurnal_baris.jurnal_id')
-            ->whereDate('jurnals.tanggal', '<=', $sampai)->when($dari, fn ($q) => $q->whereDate('jurnals.tanggal', '>=', $dari))
+            ->where('jurnals.cabang_id', \App\Models\Cabang::aktifId())->whereDate('jurnals.tanggal', '<=', $sampai)->when($dari, fn ($q) => $q->whereDate('jurnals.tanggal', '>=', $dari))
             ->selectRaw('jurnal_baris.akun_id, sum(debit) as d, sum(kredit) as k')->groupBy('jurnal_baris.akun_id')->get()->keyBy('akun_id');
 
         return Akun::orderBy('kode')->get()->map(function ($a) use ($tot) {

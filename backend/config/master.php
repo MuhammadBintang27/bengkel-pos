@@ -175,8 +175,8 @@ return [
         'fields' => [
             ['key' => 'nama', 'label' => 'Nama', 'type' => 'text', 'rules' => ['required', 'string', 'max:100'], 'table' => true],
             ['key' => 'username', 'label' => 'Username', 'type' => 'text', 'rules' => ['required', 'string', 'max:50', 'alpha_dash', 'unique:users,username,{id}'], 'table' => true, 'hint' => 'Huruf, angka, - atau _ tanpa spasi.'],
-            ['key' => 'role', 'label' => 'Peran', 'type' => 'select', 'options' => ['owner' => 'Owner', 'kasir' => 'Kasir', 'mekanik' => 'Mekanik'], 'rules' => ['required', 'in:owner,kasir,mekanik'], 'table' => true],
-            ['key' => 'mekanik_id', 'label' => 'Data mekanik', 'type' => 'select', 'options' => ['model' => Mekanik::class, 'label' => 'nama'], 'rules' => ['nullable', 'required_if:role,mekanik', 'exists:mekaniks,id', 'unique:users,mekanik_id,{id}'], 'table' => true, 'show' => 'mekanik.nama', 'hint' => 'Wajib untuk peran mekanik.', 'when' => ['role' => 'mekanik']],
+            ['key' => 'role', 'label' => 'Peran', 'type' => 'select', 'options' => ['owner' => 'Owner', 'kasir' => 'Kasir', 'mekanik' => 'Mekanik', 'pusat' => 'Pusat (hanya melihat semua cabang)'], 'rules' => ['required', 'in:owner,kasir,mekanik,pusat'], 'table' => true],
+            ['key' => 'mekanik_id', 'label' => 'Data mekanik', 'type' => 'select', 'options' => ['model' => Mekanik::class, 'label' => 'nama'], 'rules' => ['nullable', 'required_if:role,mekanik', 'exists:mekaniks,id,cabang_id,{cabang}', 'unique:users,mekanik_id,{id}'], 'table' => true, 'show' => 'mekanik.nama', 'hint' => 'Wajib untuk peran mekanik.', 'when' => ['role' => 'mekanik']],
             ['key' => 'password', 'label' => 'Password', 'type' => 'password', 'rules' => ['nullable', 'string', 'min:6'], 'hint' => 'Kosongkan saat edit bila tidak diganti. Pengguna diminta ganti password saat login pertama.'],
             ['key' => 'aktif', 'label' => 'Aktif', 'type' => 'switch', 'rules' => ['boolean'], 'table' => true, 'default' => true, 'hint' => 'Akun nonaktif tidak bisa login.'],
         ],

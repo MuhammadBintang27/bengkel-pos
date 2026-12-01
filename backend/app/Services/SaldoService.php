@@ -99,7 +99,7 @@ class SaldoService
                         throw ValidationException::withMessages(['sampai' => 'Tidak ada komisi yang bisa dicairkan sampai tanggal itu (total nol atau minus; sisa kasbon terpotong di periode berikutnya).']);
                     }
 
-                    $prefix = 'KM-'.now()->format('Ymd').'-';
+                    $prefix = \App\Models\Cabang::awalan('KM').now()->format('Ymd').'-';
                     $terakhir = Pencairan::where('nomor', 'like', $prefix.'%')->max('nomor');
                     $c = Pencairan::create([
                         'nomor' => $prefix.str_pad((string) ($terakhir ? ((int) substr($terakhir, -3)) + 1 : 1), 3, '0', STR_PAD_LEFT),

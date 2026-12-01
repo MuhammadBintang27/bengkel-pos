@@ -27,13 +27,34 @@ class Cabang extends Model
         static::created(function (Cabang $c) {
             Sparepart::siapkanCabang($c->id);
             SparepartSatuan::siapkanCabang($c->id);
+            Jasa::siapkanCabang($c->id);
         });
     }
 
     /** Cabang yang datanya sedang dibaca dan ditulis: yang dipaksa pakai(), cabang pengguna, atau cabang pertama. */
     public static function aktifId(): int
     {
-        return static::$dipakai ?? auth()->user()?->cabang_id ?? (int) static::min('id');
+        return static::$dipakai ?? auth()->user()?->cabang_id ?? static::utamaId();
+    }
+
+    /** Cabang pertama: milik pemilik utama, tempat data dicatat bila tidak ada pilihan lain. */
+    public static function utamaId(): int
+    {
+        return (int) static::min('id');
+    }
+
+    /** Id cabang yang pemiliknya sama dengan pemilik cabang tertentu (bawaan: cabang pertama). */
+    public static function sepemilik(?int $cabangId = null): \Illuminate\Support\Collection
+    {
+        $pemilik = static::whereKey($cabangId ?? static::utamaId())->value('pemilik_id');
+
+        return static::where('pemilik_id', $pemilik)->orderBy('id')->pluck('id');
+    }
+
+    /** Awalan nomor dokumen. Dengan lebih dari satu cabang, nomor memuat kode cabang supaya tidak bentrok. */
+    public static function awalan(string $jenis): string
+    {
+        return static::count() > 1 ? $jenis.'-'.static::whereKey(static::aktifId())->value('kode').'-' : $jenis.'-';
     }
 
     /** Menjalankan sesuatu sebagai cabang tertentu (transfer, laporan pusat). */

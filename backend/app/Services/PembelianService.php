@@ -113,7 +113,7 @@ class PembelianService
 
     private function buatBaru(array $d, User $user): Pembelian
     {
-        $prefix = 'PB-'.now()->format('Ymd').'-';
+        $prefix = \App\Models\Cabang::awalan('PB').now()->format('Ymd').'-';
         $terakhir = Pembelian::where('nomor', 'like', $prefix.'%')->max('nomor');
         $urut = $terakhir ? ((int) substr($terakhir, -3)) + 1 : 1;
 

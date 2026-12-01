@@ -47,12 +47,33 @@ class Pengaturan extends Model
     /** Semua pengaturan digabung dengan nilai default. */
     public static function semua(): array
     {
-        return array_merge(self::DEFAULT, self::pluck('nilai', 'kunci')->map(fn ($v) => $v ?? '')->all());
+        $semua = array_merge(self::DEFAULT, self::pluck('nilai', 'kunci')->map(fn ($v) => $v ?? '')->all());
+        // Banyak cabang: alamat, telepon, dan jenis mengikuti cabang aktif; nama cabang ikut tampil di nota.
+        if (Cabang::count() > 1 && ($c = Cabang::find(Cabang::aktifId()))) {
+            $semua = ['alamat' => (string) $c->alamat, 'telepon' => (string) $c->telepon, 'jenis_bengkel' => $c->jenis, 'cabang' => $c->nama] + $semua;
+        }
+
+        return $semua;
     }
 
-    public static function simpan(array $data): void
+    /** $umum = boleh mengubah pengaturan yang berlaku untuk semua cabang. */
+    public static function simpan(array $data, bool $umum = true): void
     {
-        foreach (array_intersect_key($data, self::DEFAULT) as $k => $v) {
+        $data = array_intersect_key($data, self::DEFAULT);
+        $cabang = Cabang::find(Cabang::aktifId());
+        if (Cabang::count() > 1) {
+            foreach (['alamat' => 'alamat', 'telepon' => 'telepon', 'jenis_bengkel' => 'jenis'] as $k => $kolom) {
+                if (array_key_exists($k, $data)) {
+                    $cabang->{$kolom} = $data[$k];
+                    unset($data[$k]);
+                }
+            }
+            $cabang->save();
+            $data = $umum ? $data : [];
+        } elseif (isset($data['jenis_bengkel'])) {
+            $cabang?->update(['jenis' => $data['jenis_bengkel']]);
+        }
+        foreach ($data as $k => $v) {
             self::updateOrCreate(['kunci' => $k], ['nilai' => $v]);
         }
     }

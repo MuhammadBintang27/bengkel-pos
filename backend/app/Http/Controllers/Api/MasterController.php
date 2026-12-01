@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Cabang;
 use App\Models\Kendaraan;
 use App\Models\Pengaturan;
 use App\Models\Transaksi;
@@ -82,7 +83,7 @@ class MasterController extends Controller
         $this->izin($r, $c);
         $model = $c['model'];
 
-        $q = $model::query();
+        $q = $this->terjangkau($r, $model);
         if (! empty($c['with'])) {
             $q->with($c['with']);
         }
@@ -169,6 +170,9 @@ class MasterController extends Controller
         }
         $data = $this->hookSimpan($jenis, $m, $data, $r);
         $m->forceFill($data)->save();
+        if ($jenis === 'pengguna' && $m->role === 'pusat') {
+            $m->forceFill(['cabang_id' => null])->save(); // saat dibuat, cabang kosong diisi otomatis
+        }
 
         return response()->json(['data' => $this->muat($c, $m), 'message' => $c['label'].' berhasil ditambahkan.'], 201);
     }
@@ -177,12 +181,12 @@ class MasterController extends Controller
     {
         $c = $this->cfg($jenis);
         $this->izin($r, $c);
-        $m = $c['model']::findOrFail($id);
+        $m = $this->terjangkau($r, $c['model'])->findOrFail($id);
         $data = $this->hookSimpan($jenis, $m, $this->validasi($r, $c, $id), $r);
         $m->forceFill($data)->save();
 
         if ($jenis === 'kendaraan' && $m->pelanggan_id) {
-            Transaksi::where('kendaraan_id', $m->id)->whereNull('pelanggan_id')->update(['pelanggan_id' => $m->pelanggan_id]);
+            Transaksi::withoutGlobalScope('cabang')->where('kendaraan_id', $m->id)->whereNull('pelanggan_id')->update(['pelanggan_id' => $m->pelanggan_id]);
         }
 
         return response()->json(['data' => $this->muat($c, $m), 'message' => 'Perubahan berhasil disimpan.']);
@@ -192,7 +196,7 @@ class MasterController extends Controller
     {
         $c = $this->cfg($jenis);
         $this->izin($r, $c);
-        $m = $c['model']::findOrFail($id);
+        $m = $this->terjangkau($r, $c['model'])->findOrFail($id);
         $this->hookHapus($jenis, $m, $r);
 
         try {
@@ -202,6 +206,17 @@ class MasterController extends Controller
         }
 
         return response()->json(['message' => $c['label'].' berhasil dihapus.']);
+    }
+
+    /** Akun pengguna tidak disaring otomatis: owner cabang hanya melihat akun cabangnya, pengelola juga akun pusat. */
+    private function terjangkau(Request $r, string $model)
+    {
+        $q = $model::query();
+        if ($model === User::class) {
+            $q->where(fn ($w) => $w->where('cabang_id', Cabang::aktifId())->when($r->user()->isAdminJaringan(), fn ($x) => $x->orWhereNull('cabang_id')));
+        }
+
+        return $q;
     }
 
     private function validasi(Request $r, array $c, ?int $id): array
@@ -242,10 +257,23 @@ class MasterController extends Controller
     /** Aturan khusus per jenis master. */
     private function hookSimpan(string $jenis, Model $m, array $data, Request $r): array
     {
+        if ($jenis === 'jasa' && $m->exists && Cabang::count() > 1 && Cabang::aktifId() !== Cabang::utamaId()) {
+            $berubah = (array_key_exists('nama', $data) && $data['nama'] !== $m->nama)
+                || (array_key_exists('kategori_id', $data) && (int) $data['kategori_id'] !== (int) $m->kategori_id);
+            if ($berubah) {
+                throw ValidationException::withMessages(['nama' => 'Nama dan kategori jasa dipakai semua cabang. Di sini hanya harga yang bisa diubah.']);
+            }
+        }
         if ($jenis === 'pengguna') {
             if (($data['role'] ?? null) !== 'mekanik') {
                 $data['mekanik_id'] = null;
             }
+            $peran = $data['role'] ?? $m->role;
+            if (($peran === 'pusat' || $m->role === 'pusat') && ! $r->user()->isAdminJaringan()) {
+                throw ValidationException::withMessages(['role' => 'Akun pusat hanya dikelola pusat atau owner cabang pertama.']);
+            }
+            // akun pusat tidak terikat cabang; akun lain terikat cabang tempat dibuat
+            $data['cabang_id'] = $peran === 'pusat' ? null : ($m->cabang_id ?? Cabang::aktifId());
             if (! $m->exists) {
                 $data['harus_ganti_password'] = true;
             } else {
@@ -267,6 +295,9 @@ class MasterController extends Controller
 
     private function hookHapus(string $jenis, Model $m, Request $r): void
     {
+        if ($jenis === 'jasa') {
+            abort_if(Cabang::count() > 1 && Cabang::aktifId() !== Cabang::utamaId(), 422, 'Daftar jasa dipakai semua cabang: hanya cabang pertama yang menghapus.');
+        }
         if ($jenis === 'pengguna') {
             abort_if($m->id === $r->user()->id, 422, 'Anda tidak bisa menghapus akun sendiri.');
             abort_if($m->role === 'owner' && $m->aktif && ! $this->adaOwnerLain($m), 422, 'Harus ada minimal satu owner yang aktif.');
@@ -282,6 +313,6 @@ class MasterController extends Controller
 
     private function adaOwnerLain(User $u): bool
     {
-        return User::where('role', 'owner')->where('aktif', true)->where('id', '!=', $u->id)->exists();
+        return User::where('cabang_id', $u->cabang_id)->where('role', 'owner')->where('aktif', true)->where('id', '!=', $u->id)->exists();
     }
 }

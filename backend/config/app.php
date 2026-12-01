@@ -18,6 +18,9 @@ return [
     // Dipakai seeder saat instalasi baru: motor, mobil, atau keduanya. Setelah itu diubah di menu Pengaturan.
     'jenis_bengkel' => env('JENIS_BENGKEL', 'motor'),
 
+    // Jumlah cabang yang dibayar klien (diatur penjual di .env server). Aplikasi desktop selalu 1.
+    'maks_cabang' => (int) env('MAKS_CABANG', 1),
+
     // Diisi aplikasi desktop bila masa coba habis dan belum ada lisensi: transaksi baru ditolak.
     'lisensi_terkunci' => (bool) env('LISENSI_TERKUNCI', false),
 

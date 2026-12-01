@@ -43,6 +43,9 @@ class BangunJurnal extends Command
             }
         };
 
+        // jurnal dicatat di cabang asal datanya
+        foreach (\App\Models\Cabang::pluck('id') as $cabang) {
+            \App\Models\Cabang::pakai($cabang, function () use ($j, $kerja) {
         foreach (StokMutasi::with('sparepart:id,hpp')->whereIn('jenis', ['awal', 'penyesuaian'])->orderBy('id')->get() as $m) {
             $nilai = (int) round($m->qty * ($m->sparepart?->hpp ?? 0));
             $kerja('stok', $m->id, 'stok', fn () => $m->jenis === 'awal'
@@ -65,6 +68,8 @@ class BangunJurnal extends Command
         }
         foreach (Pencairan::whereNull('batal_at')->orderBy('id')->get() as $c) {
             $kerja('pencairan', $c->id, 'pencairan', fn () => $j->pencairan($c, null));
+        }
+            });
         }
 
         foreach ($jalan as $nama => $n) {

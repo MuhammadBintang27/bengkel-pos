@@ -10,11 +10,17 @@ use Illuminate\Support\Facades\DB;
  * aktif (bisa dipakai di where dan orderBy seperti kolom biasa), dan saat disimpan ditulis kembali ke baris itu.
  * Setiap induk selalu punya baris di setiap cabang (dibuat di sini dan saat cabang baru dibuat).
  *
- * Model menyediakan perCabang(): [tabel, kolom penghubung, [kolom => nilai awal untuk cabang lain]].
+ * Model menyediakan perCabang(): [tabel, kolom penghubung, [kolom => nilai awal untuk cabang lain]]. Kolom yang disebut
+ * salinAntarCabang() nilai awalnya mengikuti cabang pembuat (untuk induk baru) atau cabang pertama (untuk cabang baru).
  */
 trait PerCabang
 {
     private array $titipanCabang = [];
+
+    protected static function salinAntarCabang(): array
+    {
+        return [];
+    }
 
     // Dipasang di sini (bukan global scope) supaya refresh() dan fresh() juga membawa kolom cabang.
     public function newQueryWithoutScopes()
@@ -57,8 +63,9 @@ trait PerCabang
         static::created(function ($m) {
             [$tabel, $kunci, $awal] = static::perCabang();
             $aktif = Cabang::aktifId();
+            $salin = array_intersect_key($m->titipanCabang, array_flip(static::salinAntarCabang()));
             DB::table($tabel)->insert(Cabang::pluck('id')->map(fn ($c) => [$kunci => $m->getKey(), 'cabang_id' => $c]
-                + ($c === $aktif ? $m->titipanCabang : []) + $awal)->all());
+                + ($c === $aktif ? $m->titipanCabang : $salin) + $awal)->all());
         });
 
         static::saved(function ($m) {
@@ -77,9 +84,12 @@ trait PerCabang
     {
         [$tabel, $kunci, $awal] = static::perCabang();
         $induk = (new static)->getTable();
-        DB::table($induk)->orderBy('id')->pluck('id')->chunk(500)->each(
-            fn ($ids) => DB::table($tabel)->insert($ids->map(fn ($id) => [$kunci => $id, 'cabang_id' => $cabangId] + $awal)->values()->all()),
-        );
+        $salin = static::salinAntarCabang();
+        DB::table($induk)->orderBy('id')->pluck('id')->chunk(500)->each(function ($ids) use ($tabel, $kunci, $awal, $salin, $cabangId) {
+            $asal = $salin ? DB::table($tabel)->where('cabang_id', Cabang::utamaId())->whereIn($kunci, $ids)->get()->keyBy($kunci) : collect();
+            DB::table($tabel)->insert($ids->map(fn ($id) => [$kunci => $id, 'cabang_id' => $cabangId]
+                + (isset($asal[$id]) ? array_intersect_key((array) $asal[$id], array_flip($salin)) : []) + $awal)->values()->all());
+        });
     }
 
     private array $nilaiCabang = [];

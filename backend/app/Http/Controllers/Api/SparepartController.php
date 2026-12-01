@@ -108,7 +108,7 @@ class SparepartController extends Controller
 
         $this->pastikanBolehUbahDaftar($sp, $data);
 
-        if ((int) $data['satuan_dasar_id'] !== $sp->satuan_dasar_id && StokMutasi::where('sparepart_id', $sp->id)->exists()) {
+        if ((int) $data['satuan_dasar_id'] !== $sp->satuan_dasar_id && StokMutasi::withoutGlobalScope('cabang')->where('sparepart_id', $sp->id)->exists()) {
             throw ValidationException::withMessages(['satuan_dasar_id' => 'Satuan dasar tidak bisa diubah karena sparepart ini sudah punya riwayat stok.']);
         }
 

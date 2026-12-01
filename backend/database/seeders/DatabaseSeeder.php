@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Cabang;
 use App\Models\Jasa;
 use App\Models\KategoriJasa;
 use App\Models\KategoriSparepart;
@@ -27,6 +28,9 @@ class DatabaseSeeder extends Seeder
             throw new \InvalidArgumentException('JENIS_BENGKEL harus salah satu dari: '.implode(', ', Pengaturan::JENIS));
         }
         Pengaturan::firstOrCreate(['kunci' => 'jenis_bengkel'], ['nilai' => $jenis]);
+        if (Cabang::count() === 1) {
+            Cabang::query()->update(['jenis' => $jenis]);
+        }
         $motor = $jenis !== 'mobil';
         $mobil = $jenis !== 'motor';
 

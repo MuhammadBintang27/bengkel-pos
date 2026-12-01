@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Cabang;
 use App\Models\Pengaturan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -42,6 +43,12 @@ class AuthController extends Controller
         return response()->json(['data' => [
             'user' => $u->only('id', 'nama', 'username', 'role', 'mekanik_id', 'harus_ganti_password') + ['mekanik' => $u->mekanik?->nama],
             'pengaturan' => Pengaturan::semua(),
+            'cabang' => [
+                'aktif' => Cabang::find(Cabang::aktifId())?->only('id', 'kode', 'nama', 'pemilik_id'),
+                'jumlah' => Cabang::count(),
+                'maks' => (int) config('app.maks_cabang'),
+                'admin' => $u->isAdminJaringan(),
+            ],
         ]]);
     }
 

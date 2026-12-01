@@ -52,7 +52,7 @@ class TransaksiService
             $pelangganId = $kendaraan->pelanggan_id;
         }
 
-        $prefix = 'INV-'.now()->format('Ymd').'-';
+        $prefix = \App\Models\Cabang::awalan('INV').now()->format('Ymd').'-';
         $terakhir = Transaksi::where('nomor', 'like', $prefix.'%')->max('nomor');
         $urut = $terakhir ? ((int) substr($terakhir, -3)) + 1 : 1;
 
