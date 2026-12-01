@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\MilikCabang;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class StokMutasi extends Model
 {
+    use MilikCabang;
+
     protected $fillable = ['sparepart_id', 'qty', 'jenis', 'transaksi_id', 'pembelian_id', 'user_id', 'keterangan'];
 
     protected function casts(): array

@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\MilikCabang;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class SaldoMutasi extends Model
 {
+    use MilikCabang;
+
     protected $guarded = ['id'];
 
     protected function casts(): array

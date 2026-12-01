@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\MilikCabang;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Pembelian extends Model
 {
+    use MilikCabang;
+
     protected $guarded = ['id'];
 
     protected function casts(): array

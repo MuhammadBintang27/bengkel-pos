@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\MilikCabang;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -9,7 +10,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Mekanik extends Model
 {
-    use SoftDeletes;
+    use SoftDeletes, MilikCabang;
 
     protected $fillable = ['nama', 'telepon', 'komisi_persen', 'batas_kasbon', 'aktif'];
 
