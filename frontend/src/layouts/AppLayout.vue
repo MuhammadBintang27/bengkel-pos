@@ -7,6 +7,8 @@ import { useAuthStore } from '@/stores/auth'
 import BIcon from '@/components/BIcon.vue'
 import TunasLogo from '@/components/TunasLogo.vue'
 import { ROLE_LABEL } from '@/utils/format'
+import { get } from '@/api/http'
+import { save } from '@/utils/storage'
 
 const OK = ['owner', 'kasir']
 
@@ -31,6 +33,7 @@ const NAV = [
     children: [
       { label: 'Penerimaan Barang', to: '/pembelian' },
       { label: 'Stok Sparepart', to: '/stok' },
+      { label: 'Transfer Stok', to: '/transfer', jika: (a) => a.cabang.jumlah > 1 },
     ],
   },
   {
@@ -68,6 +71,7 @@ const NAV = [
       { label: 'Pengguna', to: '/master/pengguna', roles: ['owner'] },
     ],
   },
+  { label: 'Cabang', icon: 'master', to: '/cabang', roles: ['owner'], jika: (a) => a.cabang.admin && (a.cabang.maks > 1 || a.cabang.jumlah > 1) },
   { label: 'Pengaturan', icon: 'pengaturan', to: '/pengaturan', roles: ['owner'] },
 
   { label: 'Pekerjaan Saya', icon: 'servis', to: '/mekanik/pekerjaan', roles: ['mekanik'], only: true },
@@ -87,7 +91,24 @@ const userMenu = ref()
 const q = ref('')
 const online = ref(navigator.onLine)
 
-const visible = (n) => (n.only ? n.roles.includes(auth.role) : auth.can(n.roles))
+const visible = (n) => (n.only ? n.roles.includes(auth.role) : auth.can(n.roles)) && (!n.jika || n.jika(auth))
+
+// akun pusat memilih cabang yang dilihat (hanya cabang sepemilik dengan cabang pertama)
+const daftarCabang = ref([])
+const pilihan = computed(() => auth.cabang.aktif?.id)
+async function muatCabang() {
+  if (auth.role !== 'pusat') return
+  try {
+    const semua = (await get('/cabang')).data
+    daftarCabang.value = semua.filter((c) => c.pemilik_id === semua[0]?.pemilik_id)
+  } catch {
+    daftarCabang.value = []
+  }
+}
+function gantiCabang(id) {
+  save('bengkelCabang', id)
+  window.location.assign('/') // muat ulang penuh supaya tidak ada data cabang lama tersisa
+}
 const menu = computed(() =>
   NAV.filter(visible)
     .map((n) => (n.children ? { ...n, children: n.children.filter(visible) } : n))
@@ -142,6 +163,7 @@ function askLogout() {
 const setOnline = () => (online.value = navigator.onLine)
 watch(() => route.path, () => (drawer.value = false))
 onMounted(() => {
+  muatCabang()
   window.addEventListener('online', setOnline)
   window.addEventListener('offline', setOnline)
 })
@@ -204,6 +226,8 @@ onBeforeUnmount(() => {
       <header class="top">
         <Button icon="pi pi-bars" variant="outlined" severity="secondary" aria-label="Buka/tutup menu" @click="toggleSide" />
         <span class="page-title">{{ route.meta.title }}</span>
+        <Select v-if="auth.role === 'pusat' && daftarCabang.length" :model-value="pilihan" :options="daftarCabang" option-label="nama" option-value="id" aria-label="Cabang yang dilihat" @update:model-value="gantiCabang" />
+        <Tag v-else-if="auth.cabang.jumlah > 1" :value="auth.cabang.aktif?.nama" icon="pi pi-map-marker" severity="secondary" />
 
         <button type="button" class="user" aria-haspopup="true" @click="userMenu.toggle($event)">
           <Avatar :label="(auth.user?.nama || '?')[0].toUpperCase()" shape="circle" class="avatar" />
@@ -217,6 +241,7 @@ onBeforeUnmount(() => {
       </header>
 
       <main class="content">
+        <Message v-if="auth.role === 'pusat'" severity="info" :closable="false" class="mb-3">Akun pusat hanya melihat. Perubahan data dilakukan oleh pengguna cabang.</Message>
         <slot />
       </main>
     </div>

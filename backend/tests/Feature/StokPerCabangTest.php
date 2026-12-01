@@ -62,6 +62,7 @@ class StokPerCabangTest extends TestCase
         $this->login($this->ownerB)->getJson("/api/sparepart/{$this->id}")->assertOk()
             ->assertJsonPath('data.stok', 0)->assertJsonPath('data.hpp', 0)->assertJsonPath('data.satuans.0.harga_jual', null);
         $this->getJson('/api/cari/sparepart?q=busi')->assertJsonCount(0, 'data');
+        $this->getJson('/api/cari/sparepart?q=busi&beli=1')->assertJsonCount(1, 'data')->assertJsonCount(1, 'data.0.satuans'); // tetap bisa diterima dari supplier
         $this->jual($this->ownerB)->assertStatus(422);
     }
 

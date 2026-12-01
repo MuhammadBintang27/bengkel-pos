@@ -23,6 +23,10 @@ const routes = [
   { path: '/pembelian/:id(\\d+)', component: () => import('@/views/PembelianView.vue'), meta: { roles: OK, title: 'Detail Penerimaan' } },
   { path: '/stok', component: () => import('@/views/StokView.vue'), meta: { roles: OK, title: 'Stok Sparepart' } },
   { path: '/stok/:id(\\d+)', component: () => import('@/views/KartuStokView.vue'), meta: { roles: OK, title: 'Kartu Stok' } },
+  { path: '/transfer', component: () => import('@/views/TransferListView.vue'), meta: { roles: OK, title: 'Transfer Stok' } },
+  { path: '/transfer/baru', component: () => import('@/views/TransferBaruView.vue'), meta: { roles: OK, title: 'Transfer Baru' } },
+  { path: '/transfer/:id(\\d+)', component: () => import('@/views/TransferDetailView.vue'), meta: { roles: OK, title: 'Detail Transfer' } },
+  { path: '/cabang', component: () => import('@/views/CabangView.vue'), meta: { roles: ['owner'], title: 'Cabang' } },
   { path: '/riwayat', component: () => import('@/views/RiwayatView.vue'), meta: { roles: OK, title: 'Riwayat Servis' } },
 
   { path: '/saldo', component: () => import('@/views/SaldoView.vue'), meta: { roles: ['owner'], title: 'Saldo Mekanik' } },

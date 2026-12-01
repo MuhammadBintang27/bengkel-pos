@@ -20,9 +20,10 @@ class CariController extends Controller
     public function sparepart(Request $r)
     {
         $t = trim((string) $r->query('q'));
-        // barang tanpa harga jual di cabang ini tidak ditawarkan
-        $q = Sparepart::query()->where('aktif', true)->whereHas('satuans', fn ($s) => $s->whereNotNull('harga_jual'))
-            ->with(['rak:id,nama', 'satuanDasar:id,nama', 'satuans' => fn ($s) => $s->where('aktif', true)->with('satuan:id,nama')->orderBy('isi')]);
+        // dijual: barang dan satuan tanpa harga jual di cabang ini tidak ditawarkan. Diterima dari supplier: semua tampil.
+        $jual = ! $r->boolean('beli');
+        $q = Sparepart::query()->where('aktif', true)->when($jual, fn ($q) => $q->whereHas('satuans', fn ($s) => $s->whereNotNull('harga_jual')))
+            ->with(['rak:id,nama', 'satuanDasar:id,nama', 'satuans' => fn ($s) => $s->where('aktif', true)->when($jual, fn ($x) => $x->whereNotNull('harga_jual'))->with('satuan:id,nama')->orderBy('isi')]);
 
         if ($t !== '') {
             $like = '%'.addcslashes($t, '%_\\').'%';

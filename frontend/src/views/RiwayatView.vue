@@ -97,7 +97,9 @@ const motor = (k) => [k.merk, k.tipe, k.tahun, k.warna].filter(Boolean).join(' '
 
         <article class="panel kunjungan">
           <header>
-            <RouterLink :to="`/transaksi/${r.id}`" class="nomor">{{ r.nomor }} <i class="pi pi-angle-right" /></RouterLink>
+            <span v-if="r.cabang_lain" class="nomor">{{ r.nomor }}</span>
+            <RouterLink v-else :to="`/transaksi/${r.id}`" class="nomor">{{ r.nomor }} <i class="pi pi-angle-right" /></RouterLink>
+            <Tag v-if="r.cabang" :value="r.cabang" severity="secondary" />
             <Tag :value="STATUS[r.status].label" :severity="STATUS[r.status].severity" />
           </header>
 

@@ -296,7 +296,7 @@ function pilihLogo(e) {
       </section>
 
       <!-- Backup -->
-      <section class="panel card">
+      <section v-if="auth.cabang.admin && auth.role !== 'pusat'" class="panel card">
         <header class="card-head">
           <span class="card-ico"><BIcon name="master" /></span>
           <div>

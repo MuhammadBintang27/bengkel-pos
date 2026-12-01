@@ -6,6 +6,7 @@ import BIcon from '@/components/BIcon.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import PenyesuaianDialog from '@/components/PenyesuaianDialog.vue'
 import StatCard from '@/components/StatCard.vue'
+import StokCabangDialog from '@/components/StokCabangDialog.vue'
 import TableSkeleton from '@/components/TableSkeleton.vue'
 import { usePagedList } from '@/composables/usePagedList'
 import { useAuthStore } from '@/stores/auth'
@@ -33,6 +34,12 @@ const dipilih = ref(null)
 const bukaSesuai = (s) => {
   dipilih.value = s
   dialog.value = true
+}
+
+const dialogCabang = ref(false)
+const bukaCabang = (s) => {
+  dipilih.value = s
+  dialogCabang.value = true
 }
 
 watch(status, (v) => {
@@ -145,11 +152,12 @@ const filter = computed(() => list.state.q || list.state.kategori_id || list.sta
       <Column v-if="auth.isOwner" header="Nilai" style="min-width: 9rem">
         <template #body="{ data }"><span class="num">{{ rp(Math.round(Math.max(data.stok, 0) * data.hpp)) }}</span></template>
       </Column>
-      <Column header="" style="width: 9rem">
+      <Column header="" style="width: 12rem">
         <template #body="{ data }">
           <div class="aksi" @click.stop>
             <Button icon="pi pi-history" text rounded severity="secondary" aria-label="Kartu stok" title="Kartu stok" @click="router.push(`/stok/${data.id}`)" />
             <Button icon="pi pi-truck" text rounded severity="secondary" aria-label="Terima barang ini" title="Terima barang ini" @click="router.push(`/pembelian/baru?barang=${data.id}`)" />
+            <Button v-if="auth.cabang.jumlah > 1" icon="pi pi-sitemap" text rounded severity="secondary" aria-label="Stok cabang lain" title="Stok cabang lain" @click="bukaCabang(data)" />
             <Button v-if="auth.isOwner" icon="pi pi-sliders-h" text rounded severity="secondary" aria-label="Sesuaikan stok" title="Sesuaikan stok" @click="bukaSesuai(data)" />
           </div>
         </template>
@@ -166,6 +174,7 @@ const filter = computed(() => list.state.q || list.state.kategori_id || list.sta
   </div>
 
   <PenyesuaianDialog v-model:visible="dialog" :sparepart="dipilih" @saved="list.load" />
+  <StokCabangDialog v-model:visible="dialogCabang" :sparepart="dipilih" />
 </template>
 
 <style scoped>

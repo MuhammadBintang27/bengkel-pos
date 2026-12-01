@@ -150,7 +150,7 @@ function hapus(r) {
         <template #body="{ data }">
           <div class="harga">
             <span v-for="s in data.satuans.filter((x) => x.aktif)" :key="s.id" class="num">
-              <strong>{{ rp(s.harga_jual) }}</strong> <small class="muted">/ {{ s.satuan?.nama }}<template v-if="s.isi !== 1"> (isi {{ qty(s.isi) }})</template></small>
+              <strong>{{ s.harga_jual == null ? 'Belum diisi' : rp(s.harga_jual) }}</strong> <small class="muted">/ {{ s.satuan?.nama }}<template v-if="s.isi !== 1"> (isi {{ qty(s.isi) }})</template></small>
             </span>
           </div>
         </template>

@@ -68,6 +68,7 @@ function gantiUkuran(u) {
         <img v-if="p.logo" :src="p.logo" alt="" class="logo" />
         <TunasLogo v-else :size="34" class="logo-svg" />
         <strong class="nama">{{ p.nama_bengkel }}</strong>
+        <span v-if="p.cabang">Cabang {{ p.cabang }}</span>
         <span v-if="p.alamat">{{ p.alamat }}</span>
         <span v-if="p.telepon">Telp {{ p.telepon }}</span>
       </header>

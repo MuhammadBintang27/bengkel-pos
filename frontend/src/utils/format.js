@@ -8,7 +8,17 @@ export const tglJam = (d) => (d ? new Date(d).toLocaleString('id-ID', { dateStyl
 
 export const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
-export const ROLE_LABEL = { owner: 'Owner', kasir: 'Kasir', mekanik: 'Mekanik' }
+export const ROLE_LABEL = { owner: 'Owner', kasir: 'Kasir', mekanik: 'Mekanik', pusat: 'Pusat' }
+
+export const STATUS_TRANSFER = {
+  diminta: { label: 'Menunggu persetujuan', severity: 'warn' },
+  menunggu_harga: { label: 'Menunggu setuju harga', severity: 'warn' },
+  disetujui: { label: 'Siap dikirim', severity: 'info' },
+  dikirim: { label: 'Dalam perjalanan', severity: 'info' },
+  diterima: { label: 'Diterima', severity: 'success' },
+  ditolak: { label: 'Ditolak', severity: 'danger' },
+  batal: { label: 'Batal', severity: 'secondary' },
+}
 
 export const STATUS = {
   antri: { label: 'Antri', severity: 'secondary' },

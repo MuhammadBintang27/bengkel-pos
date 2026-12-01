@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { load } from '@/utils/storage'
 
 // Sanctum SPA cookie: session + XSRF-TOKEN dari cookie, tanpa token di localStorage.
 export const http = axios.create({
@@ -6,6 +7,13 @@ export const http = axios.create({
   withCredentials: true,
   withXSRFToken: true,
   headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+})
+
+// Akun pusat: cabang yang sedang dilihat. Server mengabaikannya untuk peran lain.
+http.interceptors.request.use((config) => {
+  const cabang = load('bengkelCabang', null)
+  if (cabang) config.headers['X-Cabang'] = cabang
+  return config
 })
 
 export const csrf = () => axios.get('/sanctum/csrf-cookie', { withCredentials: true })
