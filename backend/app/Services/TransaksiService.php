@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Kendaraan;
 use App\Models\Mekanik;
+use App\Models\Pelunasan;
 use App\Models\Pelanggan;
 use App\Models\Sparepart;
 use App\Models\SparepartSatuan;
@@ -267,13 +268,33 @@ class TransaksiService
         });
     }
 
-    public function bayar(Transaksi $t, string $metode, int $dibayar, User $user): Transaksi
+    /** $bon: yang dibayar sekarang boleh kurang dari total (atau nol); sisanya menjadi bon pelanggan. */
+    public function bayar(Transaksi $t, string $metode, int $dibayar, User $user, bool $bon = false): Transaksi
     {
-        return $this->kunci($t, function (Transaksi $t) use ($metode, $dibayar, $user) {
+        return $this->kunci($t, function (Transaksi $t) use ($metode, $dibayar, $user, $bon) {
             if (! $t->jasas()->exists() && ! $t->spareparts()->exists()) {
                 throw ValidationException::withMessages(['dibayar' => 'Tambahkan jasa atau sparepart dulu sebelum membayar.']);
             }
             $this->hitung($t);
+
+            if ($bon) {
+                $pelanggan = $t->pelanggan_id ?? $t->kendaraan?->pelanggan_id;
+                if (! $pelanggan) {
+                    throw ValidationException::withMessages(['dibayar' => 'Bon hanya untuk pelanggan yang tercatat. Lengkapi nama pemilik dulu.']);
+                }
+                if ($dibayar >= $t->total) {
+                    throw ValidationException::withMessages(['dibayar' => 'Untuk bon, yang dibayar sekarang harus kurang dari total. Kalau dibayar penuh, matikan pilihan bon.']);
+                }
+                $sisa = (int) $t->total - $dibayar;
+                $t->update([
+                    'status' => 'lunas', 'metode_bayar' => $metode, 'dibayar' => $dibayar, 'kembalian' => 0, 'lunas_at' => now(),
+                    'bon' => $sisa, 'sisa_bon' => $sisa, 'pelanggan_id' => $pelanggan,
+                ]);
+                $this->saldo->catatKomisi($t, $user);
+                $this->jurnal->penjualan($t, $user);
+
+                return $t;
+            }
 
             if ($metode === 'tunai' && $dibayar < $t->total) {
                 throw ValidationException::withMessages(['dibayar' => 'Uang yang diterima kurang dari total tagihan.']);
@@ -293,12 +314,34 @@ class TransaksiService
         });
     }
 
+    /** Bayar bon (sebagian atau sisanya) setelah transaksi ditutup. */
+    public function pelunasan(Transaksi $t, int $jumlah, string $metode, User $user): Transaksi
+    {
+        return DB::transaction(function () use ($t, $jumlah, $metode, $user) {
+            $t = Transaksi::lockForUpdate()->findOrFail($t->id);
+            if ($t->status !== 'lunas' || $t->sisa_bon <= 0) {
+                throw ValidationException::withMessages(['jumlah' => 'Transaksi ini tidak punya sisa bon.']);
+            }
+            if ($jumlah > $t->sisa_bon) {
+                throw ValidationException::withMessages(['jumlah' => 'Jumlah lebih besar dari sisa bon (Rp'.number_format($t->sisa_bon, 0, ',', '.').').']);
+            }
+            $p = Pelunasan::create(['transaksi_id' => $t->id, 'jumlah' => $jumlah, 'metode' => $metode, 'user_id' => $user->id]);
+            $t->update(['sisa_bon' => $t->sisa_bon - $jumlah]);
+            $this->jurnal->pelunasan($p, $t, $user);
+
+            return $t;
+        });
+    }
+
     public function batal(Transaksi $t, string $alasan, User $user): Transaksi
     {
         return $this->kunci($t, function (Transaksi $t) use ($alasan, $user) {
             $lunas = $t->status === 'lunas';
             if ($lunas && ! $user->isOwner()) {
                 throw ValidationException::withMessages(['alasan' => 'Transaksi yang sudah lunas hanya bisa dibatalkan oleh owner.']);
+            }
+            if ($t->pelunasans()->exists()) {
+                throw ValidationException::withMessages(['alasan' => 'Bon transaksi ini sudah pernah dibayar, jadi tidak bisa dibatalkan. Pakai retur untuk barang yang dikembalikan.']);
             }
 
             foreach ($t->spareparts as $row) {
@@ -309,7 +352,7 @@ class TransaksiService
                 $this->jurnal->balik('transaksi', $t->id, "Batal {$t->nomor}", $user);
             }
 
-            $t->update(['status' => 'batal', 'batal_at' => now(), 'batal_user_id' => $user->id, 'batal_alasan' => $alasan]);
+            $t->update(['status' => 'batal', 'batal_at' => now(), 'batal_user_id' => $user->id, 'batal_alasan' => $alasan, 'sisa_bon' => 0]);
 
             return $t;
         }, bolehLunas: true);

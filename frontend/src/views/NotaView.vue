@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { errMsg, get } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
-import { METODE, qty, rp, tglJam } from '@/utils/format'
+import { METODE, qty, rp, tgl, tglJam } from '@/utils/format'
 import { Kata } from '@/composables/useIstilah'
 
 // Halaman cetak: tanpa menu aplikasi. Ukuran kertas dari Pengaturan (58 mm, 80 mm, atau A5).
@@ -108,7 +108,11 @@ function gantiUkuran(u) {
       <div class="rw total"><span>TOTAL</span><span class="num">{{ rp(t.total) }}</span></div>
       <template v-if="lunas">
         <div class="rw"><span>Bayar ({{ METODE[t.metode_bayar].label }})</span><span class="num">{{ rp(t.dibayar) }}</span></div>
-        <div v-if="t.metode_bayar === 'tunai'" class="rw"><span>Kembali</span><span class="num">{{ rp(t.kembalian) }}</span></div>
+        <div v-if="t.metode_bayar === 'tunai' && !t.bon" class="rw"><span>Kembali</span><span class="num">{{ rp(t.kembalian) }}</span></div>
+        <template v-if="t.bon">
+          <div v-for="p in t.pelunasans" :key="p.id" class="rw"><span>Bayar {{ tgl(p.created_at) }}</span><span class="num">{{ rp(p.jumlah) }}</span></div>
+          <div class="rw total"><span>{{ t.sisa_bon ? 'SISA BON' : 'BON LUNAS' }}</span><span class="num">{{ t.sisa_bon ? rp(t.sisa_bon) : '' }}</span></div>
+        </template>
       </template>
 
       <hr />

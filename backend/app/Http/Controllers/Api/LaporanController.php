@@ -50,8 +50,10 @@ class LaporanController extends Controller
                 'pengeluaran' => (int) $pengeluaran->sum('total'), 'laba_bersih' => $labaKotor - (int) $pengeluaran->sum('total'),
             ],
             'grafik' => ['per' => $harian ? 'hari' : 'bulan', 'data' => $grafik],
-            'metode' => $lunas()->selectRaw('metode_bayar as metode, count(*) as jumlah, sum(total) as total')->groupBy('metode_bayar')->get()
-                ->map(fn ($m) => ['metode' => $m->metode, 'jumlah' => (int) $m->jumlah, 'total' => (int) $m->total])->values(),
+            'metode' => $lunas()->whereColumn('total', '>', 'bon')->selectRaw('metode_bayar as metode, count(*) as jumlah, sum(total - bon) as total')->groupBy('metode_bayar')->get()
+                ->map(fn ($m) => ['metode' => $m->metode, 'jumlah' => (int) $m->jumlah, 'total' => (int) $m->total])
+                ->push(['metode' => 'bon', 'jumlah' => $lunas()->where('bon', '>', 0)->count(), 'total' => (int) $lunas()->sum('bon')])
+                ->where('total', '>', 0)->values(),
             'komisi_mekanik' => DB::table('transaksi_jasas as j')->join('transaksis as t', 't.id', '=', 'j.transaksi_id')->join('transaksi_jasa_mekaniks as jm', 'jm.transaksi_jasa_id', '=', 'j.id')->join('mekaniks as m', 'm.id', '=', 'jm.mekanik_id')
                 ->where('t.cabang_id', Cabang::aktifId())->where('t.status', 'lunas')->whereBetween('t.lunas_at', [$dari, $sampai])
                 ->groupBy('m.id', 'm.nama')->orderByDesc(DB::raw('sum(jm.komisi)'))

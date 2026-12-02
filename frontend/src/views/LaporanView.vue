@@ -101,7 +101,10 @@ const sumber = computed(() => [
 ])
 // warna mengikuti cara bayarnya, bukan urutan nilainya
 const caraBayar = computed(() =>
-  Object.entries(METODE).map(([k, m], warna) => ({ nama: m.label, nilai: d.value.metode.find((x) => x.metode === k)?.total || 0, warna })),
+  [
+    ...Object.entries(METODE).map(([k, m], warna) => ({ nama: m.label, nilai: d.value.metode.find((x) => x.metode === k)?.total || 0, warna })),
+    ...(d.value.ringkas && d.value.metode.some((x) => x.metode === 'bon') ? [{ nama: 'Bon (belum dibayar)', nilai: d.value.metode.find((x) => x.metode === 'bon').total, warna: 3 }] : []),
+  ],
 )
 const maksKeluar = computed(() => Math.max(1, ...(d.value?.pengeluaran.map((x) => x.total) ?? [0])))
 const maksBeli = computed(() => Math.max(1, ...(d.value?.pembelian.map((x) => x.total) ?? [0])))

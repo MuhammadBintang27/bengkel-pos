@@ -6,7 +6,9 @@ import { useToast } from 'primevue/usetoast'
 
 // Dialog pembayaran dipakai kasir sparepart dan halaman detail transaksi.
 // `kirim(metode, dibayar)` melakukan pembayaran ke server dan mengembalikan data transaksi lunas.
-const props = defineProps({ total: { type: Number, required: true }, kirim: { type: Function, required: true } })
+// bon: false = tidak ditawarkan, true = boleh, teks = ditampilkan tapi tidak bisa dipilih (alasannya).
+// `kirim(metode, dibayar, bon)` melakukan pembayaran ke server dan mengembalikan data transaksi.
+const props = defineProps({ total: { type: Number, required: true }, kirim: { type: Function, required: true }, bon: { type: [Boolean, String], default: false } })
 const visible = defineModel('visible', { default: false })
 const emit = defineEmits(['paid', 'gagal', 'baru'])
 
@@ -16,9 +18,10 @@ const dibayar = ref(0)
 const error = ref('')
 const saving = ref(false)
 const hasil = ref(null) // transaksi lunas, untuk layar sukses
+const pakaiBon = ref(false) // sebagian atau semua dibayar nanti
 
-const kembalian = computed(() => (metode.value === 'tunai' ? dibayar.value - props.total : 0))
-const cukup = computed(() => (metode.value === 'tunai' ? dibayar.value >= props.total : true))
+const kembalian = computed(() => (metode.value === 'tunai' && !pakaiBon.value ? dibayar.value - props.total : 0))
+const cukup = computed(() => (pakaiBon.value ? dibayar.value < props.total : metode.value === 'tunai' ? dibayar.value >= props.total : true))
 const cepat = computed(() => uangCepat(props.total))
 
 watch(visible, (v) => {
@@ -27,13 +30,17 @@ watch(visible, (v) => {
   dibayar.value = props.total
   error.value = ''
   hasil.value = null
+  pakaiBon.value = false
 })
-watch(metode, (m) => (dibayar.value = m === 'tunai' ? Math.max(dibayar.value, props.total) : props.total))
+watch(metode, (m) => {
+  if (!pakaiBon.value) dibayar.value = m === 'tunai' ? Math.max(dibayar.value, props.total) : props.total
+})
+watch(pakaiBon, (v) => (dibayar.value = v ? 0 : props.total))
 // Total berubah di belakang dialog (mis. harga disegarkan setelah ditolak): uang diterima ikut menyesuaikan.
 watch(
   () => props.total,
   (t) => {
-    if (visible.value && !hasil.value && dibayar.value < t) dibayar.value = t
+    if (visible.value && !hasil.value && !pakaiBon.value && dibayar.value < t) dibayar.value = t
   },
 )
 
@@ -41,7 +48,7 @@ async function bayar() {
   saving.value = true
   error.value = ''
   try {
-    const data = await props.kirim(metode.value, metode.value === 'tunai' ? dibayar.value : props.total)
+    const data = await props.kirim(metode.value, pakaiBon.value || metode.value === 'tunai' ? dibayar.value : props.total, pakaiBon.value)
     hasil.value = data
     emit('paid', data)
   } catch (e) {
@@ -65,9 +72,13 @@ const cetak = () => window.open(`/cetak/nota/${hasil.value.id}?print=1`, '_blank
     <!-- Sukses -->
     <div v-if="hasil" class="ok">
       <span class="ok-ico"><i class="pi pi-check" /></span>
-      <h3>Transaksi lunas</h3>
+      <h3>{{ hasil.bon ? 'Transaksi ditutup dengan bon' : 'Transaksi lunas' }}</h3>
       <p class="muted">{{ hasil.nomor }} · {{ METODE[hasil.metode_bayar].label }} · {{ rp(hasil.total) }}</p>
-      <div v-if="hasil.metode_bayar === 'tunai'" class="kembali">
+      <div v-if="hasil.bon" class="kembali">
+        <small>Sisa bon (belum dibayar)</small>
+        <strong class="num">{{ rp(hasil.sisa_bon) }}</strong>
+      </div>
+      <div v-else-if="hasil.metode_bayar === 'tunai'" class="kembali">
         <small>Kembalian</small>
         <strong class="num">{{ rp(hasil.kembalian) }}</strong>
       </div>
@@ -93,16 +104,25 @@ const cetak = () => window.open(`/cetak/nota/${hasil.value.id}?print=1`, '_blank
         </div>
       </div>
 
-      <template v-if="metode === 'tunai'">
+      <div v-if="bon" class="bon">
+        <label class="cek"><Checkbox v-model="pakaiBon" binary :disabled="bon !== true" /> Bon: bayar sebagian atau nanti</label>
+        <small v-if="bon !== true" class="muted">{{ bon }}</small>
+      </div>
+
+      <template v-if="metode === 'tunai' || pakaiBon">
         <div class="field">
-          <label for="uang">Uang diterima</label>
+          <label for="uang">{{ pakaiBon ? 'Dibayar sekarang (boleh 0)' : 'Uang diterima' }}</label>
           <InputNumber v-model="dibayar" input-id="uang" mode="currency" currency="IDR" locale="id-ID" :max-fraction-digits="0" :min="0" fluid size="large" autofocus :invalid="!!error" />
-          <div class="cepat">
+          <div v-if="!pakaiBon" class="cepat">
             <Button label="Uang pas" size="small" severity="secondary" outlined @click="dibayar = total" />
             <Button v-for="u in cepat" :key="u" :label="rp(u)" size="small" severity="secondary" outlined @click="dibayar = u" />
           </div>
         </div>
-        <div class="selisih" :class="cukup ? 'lebih' : 'kurang'" aria-live="polite">
+        <div v-if="pakaiBon" class="selisih kurang" aria-live="polite">
+          <span>Sisa bon</span>
+          <strong class="num">{{ rp(Math.max(total - (dibayar || 0), 0)) }}</strong>
+        </div>
+        <div v-else class="selisih" :class="cukup ? 'lebih' : 'kurang'" aria-live="polite">
           <span>{{ cukup ? 'Kembalian' : 'Kurang' }}</span>
           <strong class="num">{{ rp(Math.abs(kembalian)) }}</strong>
         </div>
@@ -113,7 +133,7 @@ const cetak = () => window.open(`/cetak/nota/${hasil.value.id}?print=1`, '_blank
 
       <div class="actions">
         <Button type="button" label="Batal" severity="secondary" outlined :disabled="saving" @click="visible = false" />
-        <Button type="submit" label="Konfirmasi Pembayaran" icon="pi pi-check" :loading="saving" :disabled="!cukup" />
+        <Button type="submit" :label="pakaiBon ? 'Simpan sebagai Bon' : 'Konfirmasi Pembayaran'" icon="pi pi-check" :loading="saving" :disabled="!cukup" />
       </div>
     </form>
   </Dialog>
@@ -201,6 +221,18 @@ const cetak = () => window.open(`/cetak/nota/${hasil.value.id}?print=1`, '_blank
 }
 .info {
   margin: 0;
+}
+.bon {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cek {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 500;
 }
 .actions {
   display: flex;

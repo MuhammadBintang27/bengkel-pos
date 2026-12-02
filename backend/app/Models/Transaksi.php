@@ -17,7 +17,7 @@ class Transaksi extends Model
 
     protected function casts(): array
     {
-        return ['lunas_at' => 'datetime', 'batal_at' => 'datetime', 'km' => 'integer'];
+        return ['lunas_at' => 'datetime', 'batal_at' => 'datetime', 'km' => 'integer', 'bon' => 'integer', 'sisa_bon' => 'integer'];
     }
 
     public function terbuka(): bool
@@ -48,6 +48,11 @@ class Transaksi extends Model
     public function jasas(): HasMany
     {
         return $this->hasMany(TransaksiJasa::class)->orderBy('id');
+    }
+
+    public function pelunasans(): HasMany
+    {
+        return $this->hasMany(Pelunasan::class)->orderBy('id');
     }
 
     public function spareparts(): HasMany

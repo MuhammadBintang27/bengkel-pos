@@ -55,6 +55,9 @@ class BangunJurnal extends Command
         foreach (Transaksi::where('status', 'lunas')->orderBy('lunas_at')->get() as $t) {
             $kerja('penjualan', $t->id, 'transaksi', fn () => $j->penjualan($t, null));
         }
+        foreach (\App\Models\Pelunasan::with('transaksi')->orderBy('id')->get() as $p) {
+            $kerja('pelunasan', $p->id, 'pelunasan', fn () => $j->pelunasan($p, $p->transaksi, null));
+        }
         foreach (Pembelian::where('status', 'diterima')->orderBy('diterima_at')->get() as $p) {
             $kerja('pembelian', $p->id, 'pembelian', function () use ($j, $p) {
                 $j->terimaBarang($p, null);

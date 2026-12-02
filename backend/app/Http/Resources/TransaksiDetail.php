@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 /** Bentuk JSON detail transaksi. HPP dan komisi hanya untuk owner; kasir tidak perlu melihat laba. */
 class TransaksiDetail
 {
-    private const LOAD = ['kendaraan.pelanggan', 'pelanggan', 'user:id,nama', 'batalUser:id,nama', 'jasas.mekaniks.mekanik:id,nama', 'spareparts'];
+    private const LOAD = ['kendaraan.pelanggan', 'pelanggan', 'user:id,nama', 'batalUser:id,nama', 'jasas.mekaniks.mekanik:id,nama', 'spareparts', 'pelunasans.user:id,nama'];
 
     public static function dari(Transaksi $t, Request $r): array
     {

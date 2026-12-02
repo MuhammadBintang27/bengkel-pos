@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\PengaturanController;
 use App\Http\Controllers\Api\PengeluaranController;
 use App\Http\Controllers\Api\PengingatController;
 use App\Http\Controllers\Api\PenjualanController;
+use App\Http\Controllers\Api\PiutangController;
 use App\Http\Controllers\Api\ShiftController;
 use App\Http\Controllers\Api\SparepartController;
 use App\Http\Controllers\Api\RiwayatController;
@@ -47,6 +48,7 @@ Route::middleware(['auth:sanctum', 'aktif', 'cabang'])->group(function () {
         Route::get('shift', [ShiftController::class, 'index']);
         Route::get('pengeluaran', [PengeluaranController::class, 'index']);
         Route::get('pengingat', [PengingatController::class, 'index']);
+        Route::get('piutang', [PiutangController::class, 'index']);
         Route::post('pengingat/{id}/tandai', [PengingatController::class, 'tandai'])->whereNumber('id');
         Route::post('pengeluaran', [PengeluaranController::class, 'store'])->middleware('lisensi');
         Route::get('shift/riwayat', [ShiftController::class, 'riwayat']);
@@ -95,6 +97,7 @@ Route::middleware(['auth:sanctum', 'aktif', 'cabang'])->group(function () {
             Route::delete('{id}/sparepart/{row}', [TransaksiController::class, 'hapusSparepart']);
             Route::post('{id}/status', [TransaksiController::class, 'status']);
             Route::post('{id}/bayar', [TransaksiController::class, 'bayar'])->middleware('shift');
+            Route::post('{id}/pelunasan', [TransaksiController::class, 'pelunasan'])->whereNumber('id')->middleware('shift');
             Route::post('{id}/batal', [TransaksiController::class, 'batal']);
         });
     });

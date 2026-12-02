@@ -127,7 +127,7 @@ const filter = computed(() => list.state.q || list.state.jenis || list.state.dar
         </template>
       </Column>
       <Column header="Status" style="width: 9rem">
-        <template #body="{ data }"><StatusTag :status="data.status" :jenis="data.jenis" /></template>
+        <template #body="{ data }"><StatusTag :status="data.status" :jenis="data.jenis" /> <Tag v-if="data.sisa_bon" value="Bon" severity="warn" /></template>
       </Column>
       <Column header="Total" style="min-width: 8rem" body-class="kanan" header-class="kanan">
         <template #body="{ data }"><strong class="num">{{ rp(data.total) }}</strong></template>

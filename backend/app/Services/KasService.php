@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Cabang;
 use App\Models\Jurnal;
 use App\Models\Pembelian;
+use App\Models\Pelunasan;
 use App\Models\Pencairan;
 use App\Models\Pengeluaran;
 use App\Models\SaldoMutasi;
@@ -20,16 +21,23 @@ class KasService
     /** $di($query, $kolomWaktu, $kolomTanggal = null) membatasi tiap sumber data ke periode yang dihitung. */
     public function rekap(Closure $di): array
     {
-        $masuk = Transaksi::where('status', 'lunas')->tap(fn ($q) => $di($q, 'lunas_at'))
-            ->selectRaw('metode_bayar as metode, count(*) as jumlah, sum(total) as total')->groupBy('metode_bayar')->get()
+        // bagian bon belum menjadi uang; uangnya masuk saat bon dibayar (pelunasan)
+        $masuk = Transaksi::where('status', 'lunas')->whereColumn('total', '>', 'bon')->tap(fn ($q) => $di($q, 'lunas_at'))
+            ->selectRaw('metode_bayar as metode, count(*) as jumlah, sum(total - bon) as total')->groupBy('metode_bayar')->get()
             ->map(fn ($m) => ['metode' => $m->metode, 'jumlah' => (int) $m->jumlah, 'total' => (int) $m->total])->toBase();
+        $tambah = function (string $metode, int $jumlah, int $total) use (&$masuk) {
+            $ada = $masuk->firstWhere('metode', $metode) ?? ['metode' => $metode, 'jumlah' => 0, 'total' => 0];
+            $masuk = $masuk->reject(fn ($m) => $m['metode'] === $metode)
+                ->push(['metode' => $metode, 'jumlah' => $ada['jumlah'] + $jumlah, 'total' => $ada['total'] + $total]);
+        };
 
         // Tagihan transfer beda pemilik yang dibayar pada periode itu: masuk di pengirim, keluar dari laci penerima bila tunai.
         $transfer = fn (string $sisi) => Transfer::where($sisi, Cabang::aktifId())->where('status_bayar', 'lunas')->where('total', '>', 0)->tap(fn ($q) => $di($q, 'dibayar_at'))->get();
         foreach ($transfer('dari_cabang_id')->groupBy('metode_bayar') as $metode => $rows) {
-            $ada = $masuk->firstWhere('metode', $metode) ?? ['metode' => $metode, 'jumlah' => 0, 'total' => 0];
-            $masuk = $masuk->reject(fn ($m) => $m['metode'] === $metode)
-                ->push(['metode' => $metode, 'jumlah' => $ada['jumlah'] + $rows->count(), 'total' => $ada['total'] + (int) $rows->sum('total')]);
+            $tambah($metode, $rows->count(), (int) $rows->sum('total'));
+        }
+        foreach (Pelunasan::query()->tap(fn ($q) => $di($q, 'created_at'))->get()->groupBy('metode') as $metode => $rows) {
+            $tambah($metode, $rows->count(), (int) $rows->sum('jumlah'));
         }
         $masuk = $masuk->values();
 

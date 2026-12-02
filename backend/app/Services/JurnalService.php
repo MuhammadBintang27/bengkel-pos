@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Akun;
 use App\Models\Jurnal;
 use App\Models\Pembelian;
+use App\Models\Pelunasan;
 use App\Models\Pencairan;
 use App\Models\Pengeluaran;
 use App\Models\SaldoMutasi;
@@ -21,7 +22,7 @@ use LogicException;
  *
  * Akun: 1101 Kas Laci, 1102 Bank/QRIS, 1201 Persediaan, 1301 Piutang Kasbon, 2101 Utang Usaha, 2201 Utang Komisi,
  * 3101 Modal, 4101 Pendapatan Jasa, 4102 Pendapatan Sparepart, 5101 HPP, 5201 Beban Komisi, 5301 Selisih Persediaan,
- * 5401 Beban Operasional.
+ * 5401 Beban Operasional, 1303 Piutang Pelanggan (bon).
  */
 class JurnalService
 {
@@ -73,16 +74,23 @@ class JurnalService
 
     // ---------------------------------------------------------------- peristiwa bisnis
 
-    /** Transaksi lunas: pendapatan, HPP (persediaan keluar), dan komisi mekanik (utang komisi). */
+    /** Transaksi ditutup: pendapatan, HPP (persediaan keluar), dan komisi mekanik (utang komisi). Bagian bon menjadi piutang. */
     public function penjualan(Transaksi $t, ?User $user): ?Jurnal
     {
         return $this->catat('transaksi', $t->id, "Penjualan {$t->nomor}", [
-            [$this->kas($t->metode_bayar, true), (int) $t->total, 0],
+            [$this->kas($t->metode_bayar, true), (int) $t->total - (int) $t->bon, 0],
+            ['1303', (int) $t->bon, 0],
             ['4101', 0, (int) $t->total_jasa],
             ['4102', 0, (int) $t->total_sparepart],
             ['5101', (int) $t->total_hpp, 0], ['1201', 0, (int) $t->total_hpp],
             ['5201', (int) $t->total_komisi, 0], ['2201', 0, (int) $t->total_komisi],
         ], $user, $t->lunas_at);
+    }
+
+    /** Pembayaran bon: piutang pelanggan berkurang, kas bertambah. */
+    public function pelunasan(Pelunasan $p, Transaksi $t, ?User $user): ?Jurnal
+    {
+        return $this->catat('pelunasan', $p->id, "Pelunasan bon {$t->nomor}", [[$this->kas($p->metode, true), $p->jumlah, 0], ['1303', 0, $p->jumlah]], $user, $p->created_at);
     }
 
     /** Barang diterima dari supplier: persediaan bertambah, utang usaha bertambah. */

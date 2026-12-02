@@ -8,6 +8,7 @@ import BannerShift from '@/components/BannerShift.vue'
 import { del, errMsg, fieldErrors, get, post, put } from '@/api/http'
 import BatalDialog from '@/components/BatalDialog.vue'
 import BayarDialog from '@/components/BayarDialog.vue'
+import PelunasanDialog from '@/components/PelunasanDialog.vue'
 import BIcon from '@/components/BIcon.vue'
 import KasirGrid from '@/components/kasir/KasirGrid.vue'
 import LengkapiMotorDialog from '@/components/LengkapiMotorDialog.vue'
@@ -191,19 +192,22 @@ const waUrl = computed(() => {
       ...x.jasas.map((j) => `- ${j.nama}: ${rp(j.subtotal)}`),
       ...x.spareparts.map((s) => `- ${s.nama} ${fmtQty(s.qty)} ${s.satuan}: ${rp(s.subtotal)}`),
     ]
-    return waLink(pemilik.value.telepon, [`${halo} terima kasih sudah datang ke ${bengkel}.`, `Nota ${x.nomor}, ${tglJam(x.lunas_at)}${plat ? ` (${plat})` : ''}`, ...baris, `Total: ${rp(x.total)}`].join('\n'))
+    return waLink(pemilik.value.telepon, [`${halo} terima kasih sudah datang ke ${bengkel}.`, `Nota ${x.nomor}, ${tglJam(x.lunas_at)}${plat ? ` (${plat})` : ''}`, ...baris, `Total: ${rp(x.total)}`, ...(x.sisa_bon ? [`Belum dibayar (bon): ${rp(x.sisa_bon)}`] : [])].join('\n'))
   }
   if (x.status === 'selesai') return waLink(pemilik.value.telepon, `${halo} ${plat || 'pesanan Anda'} sudah selesai dikerjakan dan siap diambil di ${bengkel}. Total biaya ${rp(x.total)}. Terima kasih.`)
   return waLink(pemilik.value.telepon, `${halo} ${plat || 'pesanan Anda'} sedang dikerjakan di ${bengkel}. Kami kabari lagi bila sudah selesai.`)
 })
 const cetak = () => window.open(`/cetak/nota/${id.value}?print=1`, '_blank')
 const sudahBayar = (data) => terima(data)
-const kirimBayar = async (metode, dibayar) => (await post(`/transaksi/${id.value}/bayar`, { metode_bayar: metode, dibayar })).data
+const kirimBayar = async (metode, dibayar, bon) => (await post(`/transaksi/${id.value}/bayar`, { metode_bayar: metode, dibayar, bon })).data
+const dlgLunas = ref(false)
+const bolehBon = computed(() => (pemilik.value ? true : 'Bon hanya untuk pelanggan bernama. Lengkapi data pemilik dulu.'))
 </script>
 
 <template>
   <PageHeader :title="t ? t.nomor : 'Transaksi'" back="/transaksi" :subtitle="t ? tglJam(t.created_at) : ''">
     <StatusTag v-if="t" :status="t.status" :jenis="t.jenis" class="head-tag" />
+    <Tag v-if="t?.sisa_bon" :value="`Bon ${rp(t.sisa_bon)}`" severity="warn" icon="pi pi-clock" />
   </PageHeader>
 
   <BannerShift v-if="t?.terbuka" />
@@ -361,6 +365,11 @@ const kirimBayar = async (metode, dibayar) => (await post(`/transaksi/${id.value
             <div><dt>Dibayar</dt><dd class="num">{{ rp(t.dibayar) }}</dd></div>
             <div v-if="t.metode_bayar === 'tunai'"><dt>Kembalian</dt><dd class="num">{{ rp(t.kembalian) }}</dd></div>
             <div><dt>Waktu</dt><dd>{{ tglJam(t.lunas_at) }}</dd></div>
+            <template v-if="t.bon">
+              <div><dt>Bon</dt><dd class="num">{{ rp(t.bon) }}</dd></div>
+              <div v-for="p in t.pelunasans" :key="p.id"><dt>Dibayar {{ tglJam(p.created_at) }}<small class="muted"> · {{ METODE[p.metode]?.label }}</small></dt><dd class="num">{{ rp(p.jumlah) }}</dd></div>
+              <div class="sisa-bon"><dt>Sisa bon</dt><dd class="num">{{ t.sisa_bon ? rp(t.sisa_bon) : 'Lunas' }}</dd></div>
+            </template>
           </dl>
         </template>
 
@@ -371,7 +380,8 @@ const kirimBayar = async (metode, dibayar) => (await post(`/transaksi/${id.value
             <small v-if="!shift.bisa" class="muted c">Buka shift dulu untuk bisa membayar.</small>
             <small v-else-if="kosong" class="muted c">Tambahkan jasa atau sparepart dulu untuk bisa membayar.</small>
           </template>
-          <Button v-if="t.status === 'lunas'" label="Cetak Nota" icon="pi pi-print" size="large" fluid @click="cetak" />
+          <Button v-if="t.sisa_bon" label="Terima Pembayaran Bon" icon="pi pi-wallet" size="large" fluid @click="dlgLunas = true" />
+          <Button v-if="t.status === 'lunas'" label="Cetak Nota" icon="pi pi-print" size="large" :severity="t.sisa_bon ? 'secondary' : undefined" :outlined="!!t.sisa_bon" fluid @click="cetak" />
           <Button v-if="waUrl" :label="t.status === 'lunas' ? 'Kirim Nota lewat WhatsApp' : t.status === 'selesai' ? 'Kabari Siap Diambil' : 'Kabari lewat WhatsApp'" icon="pi pi-whatsapp" severity="success" outlined fluid as="a" :href="waUrl" target="_blank" rel="noopener" />
           <Button v-if="t.status === 'batal' || t.status === 'lunas'" label="Transaksi Baru" icon="pi pi-plus" severity="secondary" outlined fluid @click="router.push(servis ? '/servis' : '/kasir')" />
           <Button v-if="t.bisa_batal" label="Batalkan transaksi" icon="pi pi-times" text severity="danger" size="small" fluid @click="batalDialog = true" />
@@ -395,7 +405,8 @@ const kirimBayar = async (metode, dibayar) => (await post(`/transaksi/${id.value
     </div>
   </div>
 
-  <BayarDialog v-if="t" v-model:visible="bayarDialog" :total="t.total" :kirim="kirimBayar" @paid="sudahBayar" @baru="router.push(servis ? '/servis' : '/kasir')" />
+  <BayarDialog v-if="t" v-model:visible="bayarDialog" :total="t.total" :kirim="kirimBayar" :bon="bolehBon" @paid="sudahBayar" @baru="router.push(servis ? '/servis' : '/kasir')" />
+  <PelunasanDialog v-model:visible="dlgLunas" :transaksi="t" @lunas="terima" />
   <BatalDialog v-if="t" v-model:visible="batalDialog" :transaksi="t" @batal="terima" />
   <LengkapiMotorDialog v-if="t?.kendaraan" v-model:visible="motorDialog" :kendaraan="t.kendaraan" @saved="muat" />
 
@@ -637,6 +648,10 @@ const kirimBayar = async (metode, dibayar) => (await post(`/transaksi/${id.value
   padding: 8px 0;
 }
 
+.sisa-bon {
+  font-weight: 700;
+  color: var(--p-orange-600);
+}
 .geser {
   margin-left: auto;
 }

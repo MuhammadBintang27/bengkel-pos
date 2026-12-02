@@ -25,6 +25,7 @@ const NAV = [
       { label: 'Shift Kasir', to: '/shift' },
       { label: 'Riwayat Shift', to: '/shift/riwayat' },
       { label: 'Pengeluaran', to: '/pengeluaran' },
+      { label: 'Piutang (Bon)', to: '/piutang' },
       { label: 'Papan Servis', to: '/servis' },
       { label: 'Kasir Sparepart', to: '/kasir' },
       { label: 'Daftar Transaksi', to: '/transaksi' },

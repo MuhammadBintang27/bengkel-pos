@@ -183,9 +183,22 @@ class TransaksiController extends Controller
         $d = $r->validate([
             'metode_bayar' => ['required', Rule::in(['tunai', 'transfer', 'qris'])],
             'dibayar' => ['required', 'integer', 'min:0', 'max:1000000000'],
+            'bon' => ['sometimes', 'boolean'],
         ]);
+        $bon = $r->boolean('bon');
+        $t = $this->svc->bayar(Transaksi::findOrFail($id), $d['metode_bayar'], $d['dibayar'], $r->user(), $bon);
 
-        return $this->balas($this->svc->bayar(Transaksi::findOrFail($id), $d['metode_bayar'], $d['dibayar'], $r->user()), $r, 'Pembayaran berhasil. Transaksi lunas.');
+        return $this->balas($t, $r, $bon ? 'Transaksi ditutup. Sisanya dicatat sebagai bon.' : 'Pembayaran berhasil. Transaksi lunas.');
+    }
+
+    public function pelunasan(Request $r, int $id)
+    {
+        $d = $r->validate([
+            'jumlah' => ['required', 'integer', 'min:1', 'max:1000000000'],
+            'metode' => ['required', Rule::in(['tunai', 'transfer', 'qris'])],
+        ], ['jumlah.required' => 'Isi jumlah yang dibayar.', 'jumlah.min' => 'Jumlah harus lebih dari nol.']);
+
+        return $this->balas($this->svc->pelunasan(Transaksi::findOrFail($id), $d['jumlah'], $d['metode'], $r->user()), $r, 'Pembayaran bon tercatat.');
     }
 
     public function batal(Request $r, int $id)
