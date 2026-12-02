@@ -6,6 +6,16 @@ export const tgl = (d) => (d ? new Date(d).toLocaleDateString('id-ID', { day: 'n
 
 export const tglJam = (d) => (d ? new Date(d).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-')
 
+export const jam = (d) => new Date(d).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+
+export const tglHari = (d) => new Date(d).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+
+/** Rupiah yang boleh minus. */
+export const uang = (n) => (n < 0 ? '-' : '') + rp(Math.abs(n))
+
+/** Selisih uang fisik terhadap yang seharusnya. */
+export const selisih = (n) => (n === 0 ? 'Pas' : `${n < 0 ? 'Kurang' : 'Lebih'} ${rp(Math.abs(n))}`)
+
 export const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 export const ROLE_LABEL = { owner: 'Owner', kasir: 'Kasir', mekanik: 'Mekanik', pusat: 'Pusat' }

@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\PembelianController;
 use App\Http\Controllers\Api\PencairanController;
 use App\Http\Controllers\Api\PengaturanController;
 use App\Http\Controllers\Api\PenjualanController;
+use App\Http\Controllers\Api\ShiftController;
 use App\Http\Controllers\Api\SparepartController;
 use App\Http\Controllers\Api\RiwayatController;
 use App\Http\Controllers\Api\StokController;
@@ -41,8 +42,13 @@ Route::middleware(['auth:sanctum', 'aktif', 'cabang'])->group(function () {
 
         Route::get('papan', PapanController::class);
         Route::get('laporan/kas', KasController::class);
+        Route::get('shift', [ShiftController::class, 'index']);
+        Route::get('shift/riwayat', [ShiftController::class, 'riwayat']);
+        Route::get('shift/{id}', [ShiftController::class, 'show'])->whereNumber('id');
+        Route::post('shift', [ShiftController::class, 'buka'])->middleware('lisensi');
+        Route::post('shift/{id}/tutup', [ShiftController::class, 'tutup'])->whereNumber('id');
         Route::get('kendaraan/{id}/riwayat', RiwayatController::class)->whereNumber('id');
-        Route::post('penjualan', [PenjualanController::class, 'store'])->middleware('lisensi');
+        Route::post('penjualan', [PenjualanController::class, 'store'])->middleware(['lisensi', 'shift']);
         Route::get('transfer', [TransferController::class, 'index']);
         Route::get('transfer/barang', [TransferController::class, 'barang']);
         Route::post('transfer', [TransferController::class, 'store'])->middleware('lisensi');
@@ -72,7 +78,7 @@ Route::middleware(['auth:sanctum', 'aktif', 'cabang'])->group(function () {
 
         Route::prefix('transaksi')->group(function () {
             Route::get('/', [TransaksiController::class, 'index']);
-            Route::post('/', [TransaksiController::class, 'store'])->middleware('lisensi');
+            Route::post('/', [TransaksiController::class, 'store'])->middleware(['lisensi', 'shift']);
             Route::get('{id}', [TransaksiController::class, 'show'])->whereNumber('id');
             Route::put('{id}', [TransaksiController::class, 'update'])->whereNumber('id');
             Route::post('{id}/jasa', [TransaksiController::class, 'tambahJasa']);
@@ -82,7 +88,7 @@ Route::middleware(['auth:sanctum', 'aktif', 'cabang'])->group(function () {
             Route::put('{id}/sparepart/{row}', [TransaksiController::class, 'ubahSparepart']);
             Route::delete('{id}/sparepart/{row}', [TransaksiController::class, 'hapusSparepart']);
             Route::post('{id}/status', [TransaksiController::class, 'status']);
-            Route::post('{id}/bayar', [TransaksiController::class, 'bayar']);
+            Route::post('{id}/bayar', [TransaksiController::class, 'bayar'])->middleware('shift');
             Route::post('{id}/batal', [TransaksiController::class, 'batal']);
         });
     });

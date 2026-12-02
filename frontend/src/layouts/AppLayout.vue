@@ -21,6 +21,8 @@ const NAV = [
     icon: 'nota',
     roles: OK,
     children: [
+      { label: 'Shift Kasir', to: '/shift' },
+      { label: 'Riwayat Shift', to: '/shift/riwayat' },
       { label: 'Papan Servis', to: '/servis' },
       { label: 'Kasir Sparepart', to: '/kasir' },
       { label: 'Daftar Transaksi', to: '/transaksi' },

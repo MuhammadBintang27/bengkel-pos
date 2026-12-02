@@ -203,6 +203,7 @@ Jadi pola harian, mingguan, atau bulanan cukup dengan memilih "sampai tanggal". 
 - Void transaksi yang komisinya sudah dicairkan membuat baris koreksi baru (belum cair), yang terpotong di pencairan berikutnya.
 - Kasbon belum terpotong ≤ `batas_kasbon`.
 - Pencairan dan kasbon dengan sumber **laci kasir** tercatat sebagai uang keluar di rekap kas.
+- **Shift kasir**: satu shift terbuka per cabang, boleh beberapa shift sehari. Transaksi baru dan pembayaran ditolak bila belum ada shift terbuka. Buka = isi modal awal; tutup (oleh pembuka atau owner) = isi uang fisik; selisih terhadap modal + tunai masuk − keluar laci disimpan, tidak dijurnal.
 
 ### Data
 - Nomor transaksi `INV-YYYYMMDD-NNN`, nomor penerimaan `PB-YYYYMMDD-NNN`. Urut per hari, unique index, dibuat di dalam transaction dengan lock.

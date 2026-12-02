@@ -13,6 +13,8 @@ const routes = [
 
   { path: '/servis', component: () => import('@/views/PapanServisView.vue'), meta: { roles: OK, title: 'Papan Servis' } },
   { path: '/kasir', component: () => import('@/views/KasirView.vue'), meta: { roles: OK, title: 'Kasir Sparepart' } },
+  { path: '/shift/riwayat', component: () => import('@/views/RiwayatShiftView.vue'), meta: { roles: OK, title: 'Riwayat Shift' } },
+  { path: '/shift', component: () => import('@/views/ShiftView.vue'), meta: { roles: OK, title: 'Shift Kasir' } },
   { path: '/transaksi', component: () => import('@/views/TransaksiListView.vue'), meta: { roles: OK, title: 'Daftar Transaksi' } },
   { path: '/transaksi/servis/baru', component: () => import('@/views/ServisBaruView.vue'), meta: { roles: OK, get title() { return `${Kata.value} Masuk` } } },
   { path: '/transaksi/penjualan/baru', redirect: '/kasir' },
@@ -49,6 +51,7 @@ const routes = [
   { path: '/mekanik/saldo', component: () => import('@/views/SaldoSayaView.vue'), meta: { roles: ['mekanik'], title: 'Saldo Saya' } },
 
   { path: '/cetak/nota/:id(\\d+)', component: () => import('@/views/NotaView.vue'), meta: { roles: OK, layout: 'blank', title: 'Nota' } },
+  { path: '/cetak/shift/:id(\\d+)', component: () => import('@/views/StrukShiftView.vue'), meta: { roles: OK, layout: 'blank', title: 'Struk Shift' } },
   { path: '/cetak/slip/:id(\\d+)', component: () => import('@/views/SlipView.vue'), meta: { roles: ['mekanik'], layout: 'blank', title: 'Slip Komisi' } },
 
   { path: '/:pathMatch(.*)*', component: () => import('@/views/TidakDitemukanView.vue'), meta: { title: 'Halaman tidak ditemukan' } },
