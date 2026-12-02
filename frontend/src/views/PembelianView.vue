@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
@@ -10,6 +10,7 @@ import CariBarangDialog from '@/components/CariBarangDialog.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import RemoteSelect from '@/components/RemoteSelect.vue'
 import { useAuthStore } from '@/stores/auth'
+import { load, remove, save } from '@/utils/storage'
 import { qty as fmtQty, rp, STATUS_BELI, tgl, tglJam, ymd } from '@/utils/format'
 
 // Satu halaman untuk: terima barang baru, ubah draft, dan melihat penerimaan yang sudah diterima/dibatalkan.
@@ -43,6 +44,66 @@ const sub = (r) => kotor(r) - (r.diskon || 0)
 const total = computed(() => rows.value.reduce((s, r) => s + sub(r), 0))
 const masuk = (r) => Math.round((r.qty || 0) * r.isi * 100) / 100
 
+// ---------------------------------------------------------------- harga jual baru (owner)
+// Harga jual per satuan yang diubah di layar ini (kunci "barang:satuan"), dikirim bersama penerimaan.
+const hargaBaru = reactive({})
+const kunciH = (r, s) => `${r.sparepart_id}:${s.satuan_id}`
+const jualDi = (r, s) => hargaBaru[kunciH(r, s)] ?? s.harga_jual
+const diubah = (r, s) => hargaBaru[kunciH(r, s)] != null && hargaBaru[kunciH(r, s)] !== s.harga_jual
+// Harga beli baru per satuan jual, dari harga yang sedang diisi (sudah dipotong diskon). Bukan HPP rata-rata.
+const beliPer = (r, s) => (masuk(r) > 0 && r.harga != null ? Math.round((sub(r) / masuk(r)) * s.isi) : null)
+const rugi = (r, s) => beliPer(r, s) != null && jualDi(r, s) != null && jualDi(r, s) < beliPer(r, s)
+const adaRugi = (r) => r.satuans.some((s) => rugi(r, s))
+const hargaDiubah = computed(() => {
+  const m = new Map()
+  for (const r of rows.value) for (const s of r.satuans) if (diubah(r, s)) m.set(kunciH(r, s), { sparepart_id: r.sparepart_id, satuan_id: s.satuan_id, harga_jual: hargaBaru[kunciH(r, s)] })
+  return [...m.values()]
+})
+const resetHarga = () => Object.keys(hargaBaru).forEach((k) => delete hargaBaru[k])
+
+// ---------------------------------------------------------------- simpan sementara di perangkat
+// Isian yang belum disimpan ke server ditaruh di localStorage (per akun, cabang, dan penerimaan), supaya tidak hilang
+// saat halaman ter-refresh. Dihapus setelah berhasil disimpan, diterima, atau draftnya dihapus.
+const kunciLokal = computed(() => `penerimaan:${auth.user?.id}:${auth.cabang?.aktif?.id ?? 0}:${id.value || 'baru'}`)
+const dipulihkan = ref(false)
+let rekam = false // false saat data sedang dimuat, supaya isian dari server tidak dianggap perubahan
+
+watch(
+  [form, rows, hargaBaru],
+  () => {
+    if (!rekam || !edit.value) return
+    save(kunciLokal.value, {
+      versi: p.value?.updated_at ?? null,
+      form: { ...form, tanggal_faktur: form.tanggal_faktur ? ymd(form.tanggal_faktur) : null },
+      rows: rows.value,
+      hargaBaru: { ...hargaBaru },
+    })
+  },
+  { deep: true },
+)
+
+/** Pulihkan isian yang tersimpan. Untuk draft, hanya bila draft di server belum berubah sejak isian itu dibuat. */
+function pulihkan() {
+  const s = load(kunciLokal.value, null)
+  if (!s?.rows || (!baru.value && s.versi !== (p.value?.updated_at ?? null))) return false
+  Object.assign(form, s.form, { tanggal_faktur: s.form.tanggal_faktur ? new Date(`${s.form.tanggal_faktur}T00:00:00`) : new Date() })
+  rows.value = s.rows
+  Object.assign(hargaBaru, s.hargaBaru)
+  return (dipulihkan.value = true)
+}
+const mulaiRekam = () => nextTick(() => (rekam = true))
+
+function buangLokal() {
+  remove(kunciLokal.value)
+  dipulihkan.value = false
+  if (!baru.value) return muat()
+  rekam = false
+  Object.assign(form, { supplier_id: null, supplier_nama: '', no_faktur: '', tanggal_faktur: new Date(), catatan: '' })
+  rows.value = []
+  resetHarga()
+  mulaiRekam()
+}
+
 // ---------------------------------------------------------------- muat data
 const barisDariSparepart = (sp, satuanId = null) => {
   const besar = [...sp.satuans].sort((a, b) => b.isi - a.isi)[0] // barang dibeli dalam satuan besar (box/dus)
@@ -53,6 +114,9 @@ const barisDariSparepart = (sp, satuanId = null) => {
 async function muat() {
   loading.value = true
   loadError.value = ''
+  rekam = false
+  dipulihkan.value = false
+  resetHarga()
   try {
     p.value = (await get(`/pembelian/${id.value}`)).data
     Object.assign(form, { supplier_id: p.value.supplier_id, no_faktur: p.value.no_faktur || '', tanggal_faktur: new Date(`${p.value.tanggal_faktur}T00:00:00`), catatan: p.value.catatan || '' })
@@ -68,6 +132,10 @@ async function muat() {
       const s = sp?.satuans.find((x) => x.nama === i.satuan)
       return { k: `i${i.id}`, sparepart_id: i.sparepart_id, kode: i.sparepart?.kode, nama: i.sparepart?.nama, dasar: sp?.satuan_dasar, stok: sp?.stok, satuans: sp?.satuans ?? [], satuan_id: s?.satuan_id ?? null, satuanNama: i.satuan, isi: i.isi, qty: i.qty, harga: i.harga, diskon: i.diskon, subtotalServer: i.subtotal, beliTerakhir: sp?.beli_terakhir, hpp: sp?.hpp }
     })
+    if (p.value.status === 'draft') {
+      pulihkan()
+      mulaiRekam()
+    } else remove(kunciLokal.value) // sudah diterima/dibatalkan di tempat lain: isian lama tidak berlaku
   } catch (e) {
     loadError.value = e.response?.status === 404 ? 'Penerimaan tidak ditemukan.' : errMsg(e)
   } finally {
@@ -77,15 +145,17 @@ async function muat() {
 
 onMounted(async () => {
   if (!baru.value) return muat()
+  pulihkan()
   // dari halaman stok: /pembelian/baru?barang=12 langsung menambahkan barang itu
   if (route.query.barang) {
     try {
       const sp = (await get('/cari/sparepart', { ids: route.query.barang, beli: 1 })).data[0]
-      if (sp) rows.value.push(barisDariSparepart(sp))
+      if (sp) tambah(sp, null, false)
     } catch {
       /* barang bisa ditambahkan manual */
     }
   }
+  mulaiRekam()
 })
 watch(id, (v) => v && muat())
 
@@ -103,11 +173,16 @@ async function cari(e) {
   }
 }
 
+// Daftar barang digulir di dalam kotaknya sendiri (sekitar 5 baris), jadi barang yang baru masuk digulirkan ke pandangan.
+const isiTbl = ref()
+const tampilkan = (k) => nextTick(() => isiTbl.value?.querySelector(`[data-k="${CSS.escape(k)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }))
+
 function tambah(sp, satuanId = null, fokus = true) {
   // barang dan satuan yang sama digabung jadi satu baris
   const ada = rows.value.find((r) => r.sparepart_id === sp.id && r.satuan_id === (satuanId ?? [...sp.satuans].sort((a, b) => b.isi - a.isi)[0].satuan_id))
   if (ada) ada.qty = (ada.qty || 0) + 1
   else rows.value.push(barisDariSparepart(sp, satuanId))
+  tampilkan((ada || rows.value.at(-1)).k)
   cariInput.value = ''
   cariHasil.value = []
   auto.value?.hide()
@@ -156,11 +231,12 @@ const badan = () => ({
   no_faktur: form.no_faktur || null,
   tanggal_faktur: ymd(form.tanggal_faktur),
   catatan: form.catatan || null,
-  items: rows.value.map((r) => ({ sparepart_id: r.sparepart_id, satuan_id: r.satuan_id, qty: r.qty, harga: r.harga ?? 0, diskon: r.diskon || 0 })),
+  items: rows.value.map((r) => ({ sparepart_id: r.sparepart_id, satuan_id: r.satuan_id, qty: r.qty, harga: r.harga ?? null, diskon: r.diskon || 0 })),
+  ...(auth.isOwner && hargaDiubah.value.length ? { harga_jual: hargaDiubah.value } : {}),
 })
 
-/** Pemeriksaan ringan di browser; aturan lengkapnya tetap di server. Mengembalikan true bila lolos. */
-function periksa() {
+/** Pemeriksaan ringan di browser; aturan lengkapnya tetap di server. Harga beli boleh kosong di draft. Mengembalikan true bila lolos. */
+function periksa(denganTerima) {
   const e = {}
   if (!form.supplier_id && supplierBaru.value.length < 2) e.supplier_id = 'Pilih supplier atau ketik nama supplier baru.'
   if (!form.tanggal_faktur) e.tanggal_faktur = 'Isi tanggal faktur.'
@@ -168,7 +244,7 @@ function periksa() {
   rows.value.forEach((r, i) => {
     if (!r.satuan_id) e[`items.${i}.satuan_id`] = 'Pilih satuan.'
     if (!(r.qty > 0)) e[`items.${i}.qty`] = 'Isi jumlah.'
-    if (r.harga == null) e[`items.${i}.harga`] = 'Isi harga beli.'
+    if (denganTerima && r.harga == null) e[`items.${i}.harga`] = `Isi harga beli ${r.nama} sebelum diterima.`
   })
   errors.value = e
   if (Object.keys(e).length) toast.add({ severity: 'warn', summary: 'Lengkapi dulu', detail: Object.values(e)[0], life: 4000 })
@@ -176,12 +252,15 @@ function periksa() {
 }
 
 async function kirim(denganTerima) {
-  if (!periksa()) return false
+  if (!periksa(denganTerima)) return false
   saving.value = true
   dlgError.value = ''
   try {
     const body = denganTerima ? { ...badan(), terima: { ...terima, jatuh_tempo: terima.status_bayar === 'tempo' ? ymd(terima.jatuh_tempo) : null } } : badan()
     const res = baru.value ? await post('/pembelian', body) : await put(`/pembelian/${id.value}`, body)
+    rekam = false
+    remove(kunciLokal.value) // sudah aman di server
+    dipulihkan.value = false
     toast.add({ severity: 'success', summary: denganTerima ? 'Barang diterima' : 'Draft tersimpan', detail: res.message, life: 4000 })
     dlg.value.terima = false
     if (baru.value) router.replace(`/pembelian/${res.data.id}`)
@@ -199,7 +278,7 @@ async function kirim(denganTerima) {
 }
 
 function bukaTerima() {
-  if (!periksa()) return
+  if (!periksa(true)) return
   Object.assign(terima, { status_bayar: 'lunas', metode_bayar: 'tunai', sumber: 'laci', jatuh_tempo: new Date(Date.now() + 14 * 86400000) })
   dlgError.value = ''
   dlg.value.terima = true
@@ -215,6 +294,8 @@ function hapusDraft() {
     accept: async () => {
       try {
         await del(`/pembelian/${id.value}`)
+        rekam = false
+        remove(kunciLokal.value)
         toast.add({ severity: 'success', summary: 'Draft dihapus', life: 2500 })
         router.push('/pembelian')
       } catch (e) {
@@ -272,6 +353,13 @@ const sumberTeks = (s) => (s === 'laci' ? 'dari laci kasir' : 'dari luar laci')
 
   <div v-else class="layout">
     <div class="main">
+      <Message v-if="dipulihkan && edit" severity="info" :closable="false">
+        <div class="pulih">
+          <span><i class="pi pi-history" /> Isian yang belum disimpan dipulihkan dari perangkat ini.</span>
+          <Button label="Buang dan mulai ulang" icon="pi pi-times" text size="small" severity="secondary" @click="buangLokal" />
+        </div>
+      </Message>
+
       <!-- faktur -->
       <section class="panel card">
         <header class="card-head">
@@ -366,10 +454,11 @@ const sumberTeks = (s) => (s === 'laci' ? 'dari laci kasir' : 'dari luar laci')
         <small v-if="e('items')" class="err">{{ e('items') }}</small>
 
         <div v-if="rows.length" class="tbl" role="table" aria-label="Barang diterima">
+          <div ref="isiTbl" class="tbl-isi">
           <div class="tr th" role="row">
             <span>Barang</span><span>Satuan</span><span class="r">Jumlah</span><span class="r">Harga beli / satuan</span><span class="r">Diskon</span><span class="r">Subtotal</span><span />
           </div>
-          <div v-for="(r, i) in rows" :key="r.k" class="tr" role="row">
+          <div v-for="(r, i) in rows" :key="r.k" class="tr" role="row" :data-k="r.k">
             <span class="nm" data-l="Barang">
               {{ r.nama }}
               <small class="muted">{{ r.kode }}<template v-if="r.stok != null"> · stok {{ fmtQty(r.stok) }} {{ r.dasar }}</template></small>
@@ -379,6 +468,14 @@ const sumberTeks = (s) => (s === 'laci' ? 'dari laci kasir' : 'dari luar laci')
                 <template v-if="r.hpp">HPP {{ rp(r.hpp) }}/{{ r.dasar }}</template>
               </small>
               <small v-if="r.qty > 0 && r.isi !== 1" class="masuk">+{{ fmtQty(masuk(r)) }} {{ r.dasar }} masuk stok</small>
+              <template v-if="edit && r.satuans.length">
+                <small class="muted">
+                  Harga jual<template v-for="(s, j) in r.satuans" :key="s.satuan_id">{{ j ? ' ·' : ':' }} {{ s.nama }}
+                    <span :class="{ 'jual-rugi': rugi(r, s), 'jual-baru': diubah(r, s) }">{{ jualDi(r, s) != null ? rp(jualDi(r, s)) : 'belum dijual' }}</span></template>
+                </small>
+                <small v-if="adaRugi(r)" class="jual-rugi"><i class="pi pi-exclamation-triangle" /> Ada harga jual di bawah harga beli baru.{{ auth.isOwner ? '' : ' Minta owner menyesuaikan.' }}</small>
+                <Button v-if="auth.isOwner" :label="r.aturHarga ? 'Tutup' : 'Atur harga'" :icon="r.aturHarga ? 'pi pi-chevron-up' : 'pi pi-tag'" text size="small" class="atur" @click="r.aturHarga = !r.aturHarga" />
+              </template>
             </span>
             <span data-l="Satuan">
               <template v-if="edit">
@@ -402,8 +499,36 @@ const sumberTeks = (s) => (s === 'laci' ? 'dari laci kasir' : 'dari luar laci')
               <InputNumber v-if="edit" v-model="r.diskon" mode="currency" currency="IDR" locale="id-ID" :max-fraction-digits="0" :min="0" fluid size="small" :invalid="!!e(`items.${i}.diskon`)" aria-label="Diskon" />
               <span v-else class="num">{{ r.diskon ? rp(r.diskon) : '-' }}</span>
             </span>
-            <span class="r sub" data-l="Subtotal"><strong class="num">{{ rp(edit ? sub(r) : r.subtotalServer) }}</strong></span>
-            <span class="r"><Button v-if="edit" icon="pi pi-trash" text rounded severity="danger" size="small" aria-label="Hapus baris" @click="rows.splice(i, 1)" /></span>
+            <span class="r sub" data-l="Subtotal">
+              <small v-if="edit && r.harga == null" class="muted">Harga beli belum diisi</small>
+              <strong v-else class="num">{{ rp(edit ? sub(r) : r.subtotalServer) }}</strong>
+            </span>
+            <span class="r hapus"><Button v-if="edit" icon="pi pi-trash" text rounded severity="danger" size="small" aria-label="Hapus baris" @click="rows.splice(i, 1)" /></span>
+
+            <div v-if="edit && auth.isOwner && r.aturHarga" class="harga">
+              <div v-for="s in r.satuans" :key="s.satuan_id" class="harga-item">
+                <label :for="`hj-${r.k}-${s.satuan_id}`">Harga jual per {{ s.nama }}<small v-if="s.isi !== 1" class="muted"> (isi {{ fmtQty(s.isi) }})</small></label>
+                <InputNumber
+                  :input-id="`hj-${r.k}-${s.satuan_id}`"
+                  :model-value="jualDi(r, s)"
+                  mode="currency"
+                  currency="IDR"
+                  locale="id-ID"
+                  :max-fraction-digits="0"
+                  :min="0"
+                  fluid
+                  size="small"
+                  :invalid="rugi(r, s)"
+                  @update:model-value="(v) => (hargaBaru[kunciH(r, s)] = v)"
+                />
+                <small v-if="beliPer(r, s) == null" class="muted">Isi harga beli untuk melihat untungnya.</small>
+                <small v-else-if="jualDi(r, s) != null" :class="rugi(r, s) ? 'jual-rugi' : 'untung'">
+                  Beli {{ rp(beliPer(r, s)) }} · {{ rugi(r, s) ? 'rugi' : 'untung' }} {{ rp(Math.abs(jualDi(r, s) - beliPer(r, s))) }}
+                </small>
+                <small v-if="diubah(r, s)" class="muted">Sebelumnya {{ s.harga_jual != null ? rp(s.harga_jual) : 'belum dijual' }}</small>
+              </div>
+            </div>
+          </div>
           </div>
         </div>
         <p v-else class="muted kosong-baris">Belum ada barang. Cari di atas untuk menambahkan.</p>
@@ -433,6 +558,7 @@ const sumberTeks = (s) => (s === 'laci' ? 'dari laci kasir' : 'dari luar laci')
         </dl>
 
         <p v-if="edit && rows.length" class="muted info"><i class="pi pi-info-circle" /> Saat diterima, stok bertambah dan HPP dihitung rata-rata dari stok lama dan harga beli ini.</p>
+        <p v-if="edit && hargaDiubah.length" class="info jual-info"><i class="pi pi-tag" /> {{ hargaDiubah.length }} harga jual baru ikut disimpan dan langsung berlaku di kasir.</p>
 
         <div class="aksi">
           <template v-if="edit">
@@ -633,6 +759,19 @@ const sumberTeks = (s) => (s === 'laci' ? 'dari laci kasir' : 'dari luar laci')
   display: flex;
   flex-direction: column;
 }
+/* Sekitar 5 barang terlihat; sisanya digulir di sini supaya kotak "Tambah barang" tetap dekat. */
+.tbl-isi {
+  max-height: min(720px, calc(100dvh - 240px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-padding-top: 48px; /* judul kolom yang menempel tidak menutupi baris yang digulirkan */
+}
+.tbl-isi .th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--p-content-background);
+}
 .tr {
   display: grid;
   grid-template-columns: minmax(120px, 1.8fr) minmax(90px, 1fr) minmax(70px, 0.7fr) minmax(110px, 1.2fr) minmax(90px, 0.9fr) minmax(90px, 1fr) 32px;
@@ -667,6 +806,51 @@ const sumberTeks = (s) => (s === 'laci' ? 'dari laci kasir' : 'dari luar laci')
 .masuk {
   color: var(--p-green-600);
   font-weight: 600 !important;
+}
+.pulih {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+.jual-rugi {
+  color: var(--p-red-500);
+  font-weight: 600;
+}
+.jual-baru {
+  color: var(--accent-text);
+  font-weight: 600;
+}
+.atur {
+  align-self: flex-start;
+  margin-left: -10px;
+}
+.harga {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--p-primary-color) 6%, transparent);
+}
+.harga-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.harga-item label {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.untung {
+  color: var(--p-green-600);
+}
+.jual-info {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--accent-text);
 }
 .kosong-baris {
   margin: 0;
@@ -787,7 +971,7 @@ const sumberTeks = (s) => (s === 'laci' ? 'dari laci kasir' : 'dari luar laci')
     color: var(--p-text-muted-color);
     margin-bottom: 2px;
   }
-  .tr > span:last-child {
+  .tr > .hapus {
     grid-column: 1 / -1;
     text-align: right;
   }

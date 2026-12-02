@@ -7,6 +7,7 @@ use App\Models\Pembelian;
 use App\Services\PembelianService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class PembelianController extends Controller
 {
@@ -58,14 +59,14 @@ class PembelianController extends Controller
     {
         $p = $this->svc->simpan(null, $this->validasi($r), $this->terima($r), $r->user());
 
-        return response()->json(['data' => $this->bentuk($p), 'message' => $p->status === 'diterima' ? "Barang diterima. Stok bertambah ({$p->nomor})." : "Draft {$p->nomor} disimpan."], 201);
+        return response()->json(['data' => $this->bentuk($p), 'message' => $this->pesan($p, $r, "Draft {$p->nomor} disimpan.")], 201);
     }
 
     public function update(Request $r, int $id)
     {
         $p = $this->svc->simpan(Pembelian::findOrFail($id), $this->validasi($r), $this->terima($r), $r->user());
 
-        return response()->json(['data' => $this->bentuk($p), 'message' => $p->status === 'diterima' ? "Barang diterima. Stok bertambah ({$p->nomor})." : 'Draft disimpan.']);
+        return response()->json(['data' => $this->bentuk($p), 'message' => $this->pesan($p, $r, 'Draft disimpan.')]);
     }
 
     public function terimaDraft(Request $r, int $id)
@@ -103,7 +104,7 @@ class PembelianController extends Controller
 
     private function validasi(Request $r): array
     {
-        return $r->validate([
+        $d = $r->validate([
             'supplier_id' => ['nullable', Rule::exists('suppliers', 'id')->whereNull('deleted_at')],
             // Nama yang belum terdaftar dibuat otomatis sebagai supplier baru (lihat PembelianService::supplierId).
             'supplier_nama' => ['required_without:supplier_id', 'nullable', 'string', 'min:2', 'max:100'],
@@ -114,9 +115,29 @@ class PembelianController extends Controller
             'items.*.sparepart_id' => ['required', Rule::exists('spareparts', 'id')->whereNull('deleted_at')],
             'items.*.satuan_id' => ['required', 'exists:satuans,id'],
             'items.*.qty' => ['required', 'numeric', 'gt:0', 'max:999999'],
-            'items.*.harga' => ['required', 'integer', 'min:0', 'max:1000000000'],
+            // boleh kosong selama draft; wajib saat diterima (dicek di PembelianService::prosesTerima)
+            'items.*.harga' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
             'items.*.diskon' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
-        ], ['supplier_nama.required_without' => 'Pilih supplier atau ketik nama supplier baru.', 'items.required' => 'Tambahkan minimal satu barang.', 'items.min' => 'Tambahkan minimal satu barang.', 'tanggal_faktur.before_or_equal' => 'Tanggal faktur tidak boleh di masa depan.']);
+            // Harga jual baru (opsional, hanya owner): diatur sekalian saat harga beli berubah.
+            'harga_jual' => ['nullable', 'array', 'max:200'],
+            'harga_jual.*.sparepart_id' => ['required', 'integer'],
+            'harga_jual.*.satuan_id' => ['required', 'integer'],
+            'harga_jual.*.harga_jual' => ['required', 'integer', 'min:0', 'max:100000000'],
+        ], ['supplier_nama.required_without' => 'Pilih supplier atau ketik nama supplier baru.', 'items.required' => 'Tambahkan minimal satu barang.', 'items.min' => 'Tambahkan minimal satu barang.', 'tanggal_faktur.before_or_equal' => 'Tanggal faktur tidak boleh di masa depan.', 'harga_jual.*.harga_jual.required' => 'Isi harga jual baru.']);
+        if (! empty($d['harga_jual']) && ! $r->user()->isOwner()) {
+            throw ValidationException::withMessages(['harga_jual' => 'Hanya owner yang bisa mengubah harga jual.']);
+        }
+
+        return $d;
+    }
+
+    /** Pesan sukses simpan/terima, ditambah keterangan harga jual bila ada yang diatur. */
+    private function pesan(Pembelian $p, Request $r, string $draft): string
+    {
+        $pesan = $p->status === 'diterima' ? "Barang diterima. Stok bertambah ({$p->nomor})." : $draft;
+        $n = count($r->input('harga_jual') ?? []);
+
+        return $n ? "$pesan Harga jual $n satuan diperbarui." : $pesan;
     }
 
     /** Info pembayaran saat diterima. null = hanya simpan draft. $wajib: endpoint khusus terima. */

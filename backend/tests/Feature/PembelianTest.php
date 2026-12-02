@@ -324,4 +324,80 @@ class PembelianTest extends TestCase
 
         $this->assertSame(0, Supplier::where('nama', 'Toko Gagal')->count());
     }
+
+    public function test_draft_boleh_tanpa_harga_beli_tetapi_terima_wajib_ada_harga(): void
+    {
+        $tanpa = ['items' => [['sparepart_id' => $this->busi->id, 'satuan_id' => $this->box, 'qty' => 2, 'harga' => null]]];
+        $id = $this->login($this->kasir)->postJson('/api/pembelian', $this->body($tanpa))->assertCreated()
+            ->assertJsonPath('data.items.0.harga', null)->assertJsonPath('data.total', 0)->json('data.id');
+
+        // langsung diterima tanpa harga: ditolak, stok tidak berubah
+        $this->postJson('/api/pembelian', $this->body($tanpa + ['terima' => $this->lunas()]))->assertUnprocessable()->assertJsonValidationErrors('items.0.harga');
+        $this->postJson("/api/pembelian/$id/terima", $this->lunas())->assertUnprocessable()->assertJsonValidationErrors('items.0.harga');
+        $this->assertEquals(10, $this->stok($this->busi));
+        $this->assertSame('draft', Pembelian::find($id)->status);
+
+        // harga diisi belakangan, lalu diterima
+        $this->putJson("/api/pembelian/$id", $this->body(['terima' => $this->lunas()]))->assertOk()->assertJsonPath('data.status', 'diterima');
+        $this->assertEquals(30, $this->stok($this->busi));
+    }
+
+    // ------------------------------------------------------------ harga jual baru
+
+    private function hargaJual(int $satuan): ?int
+    {
+        return SparepartSatuan::where('sparepart_id', $this->busi->id)->where('satuan_id', $satuan)->value('harga_jual');
+    }
+
+    public function test_owner_mengatur_harga_jual_baru_sekalian_saat_terima_dan_simpan_draft(): void
+    {
+        $res = $this->login($this->owner)->postJson('/api/pembelian', $this->body([
+            'harga_jual' => [
+                ['sparepart_id' => $this->busi->id, 'satuan_id' => $this->pcs, 'harga_jual' => 3500],
+                ['sparepart_id' => $this->busi->id, 'satuan_id' => $this->box, 'harga_jual' => 30000],
+            ],
+            'terima' => $this->lunas(),
+        ]))->assertCreated();
+
+        $res->assertJsonPath('message', fn ($m) => str_contains($m, 'Harga jual 2 satuan diperbarui'));
+        $this->assertSame(3500, $this->hargaJual($this->pcs));
+        $this->assertSame(30000, $this->hargaJual($this->box));
+        $this->assertEquals(30, $this->stok($this->busi));
+
+        // simpan draft juga langsung memakai harga baru
+        $this->postJson('/api/pembelian', $this->body(['harga_jual' => [['sparepart_id' => $this->busi->id, 'satuan_id' => $this->pcs, 'harga_jual' => 4000]]]))->assertCreated();
+        $this->assertSame(4000, $this->hargaJual($this->pcs));
+    }
+
+    public function test_kasir_tidak_boleh_mengubah_harga_jual_dan_tidak_ada_yang_tersimpan(): void
+    {
+        $this->login($this->kasir)->postJson('/api/pembelian', $this->body([
+            'harga_jual' => [['sparepart_id' => $this->busi->id, 'satuan_id' => $this->pcs, 'harga_jual' => 1]],
+            'terima' => $this->lunas(),
+        ]))->assertUnprocessable()->assertJsonValidationErrors('harga_jual');
+
+        $this->assertSame(3000, $this->hargaJual($this->pcs));
+        $this->assertDatabaseCount('pembelians', 0);
+        $this->assertEquals(10, $this->stok($this->busi));
+    }
+
+    public function test_harga_jual_batal_berubah_bila_penerimaan_gagal_dan_satuan_salah_ditolak(): void
+    {
+        $this->login($this->owner);
+        // baris barang bermasalah: harga jual yang ikut dikirim juga tidak berubah
+        $this->postJson('/api/pembelian', $this->body([
+            'items' => [['sparepart_id' => $this->busi->id, 'satuan_id' => $this->dus, 'qty' => 1, 'harga' => 1000]],
+            'harga_jual' => [['sparepart_id' => $this->busi->id, 'satuan_id' => $this->pcs, 'harga_jual' => 5000]],
+            'terima' => $this->lunas(),
+        ]))->assertUnprocessable();
+        $this->assertSame(3000, $this->hargaJual($this->pcs));
+
+        // satuan yang bukan milik barang itu
+        $this->postJson('/api/pembelian', $this->body([
+            'harga_jual' => [['sparepart_id' => $this->busi->id, 'satuan_id' => $this->dus, 'harga_jual' => 5000]],
+            'terima' => $this->lunas(),
+        ]))->assertUnprocessable()->assertJsonValidationErrors('harga_jual.0.satuan_id');
+        $this->assertDatabaseCount('pembelians', 0);
+        $this->assertEquals(10, $this->stok($this->busi));
+    }
 }

@@ -31,6 +31,7 @@ class PembelianService
                     $p = $p ? $this->kunciDraft($p) : $this->buatBaru($d, $user);
                     $p->fill(['supplier_id' => $d['supplier_id'], 'no_faktur' => $d['no_faktur'] ?? null, 'tanggal_faktur' => $d['tanggal_faktur'], 'catatan' => $d['catatan'] ?? null]);
                     $this->isiBaris($p, $d['items']);
+                    $this->ubahHargaJual($d['harga_jual'] ?? []);
 
                     return $terima ? $this->prosesTerima($p, $terima, $user) : tap($p)->save();
                 });
@@ -151,7 +152,8 @@ class PembelianService
             }
 
             $qty = round((float) $it['qty'], 2);
-            $kotor = (int) round($qty * $it['harga']);
+            $harga = $it['harga'] ?? null; // null: draft yang harga belinya belum diisi
+            $kotor = (int) round($qty * ($harga ?? 0));
             $diskon = (int) ($it['diskon'] ?? 0);
             if ($diskon > $kotor) {
                 throw ValidationException::withMessages(["items.$i.diskon" => 'Diskon tidak boleh lebih besar dari harga.']);
@@ -159,7 +161,7 @@ class PembelianService
 
             $p->items()->create([
                 'sparepart_id' => $sp->id, 'satuan' => $sat->satuan->nama, 'isi' => $sat->isi, 'qty' => $qty,
-                'qty_dasar' => round($qty * $sat->isi, 2), 'harga' => $it['harga'], 'diskon' => $diskon, 'subtotal' => $kotor - $diskon,
+                'qty_dasar' => round($qty * $sat->isi, 2), 'harga' => $harga, 'diskon' => $diskon, 'subtotal' => $kotor - $diskon,
             ]);
             $total += $kotor - $diskon;
         }
@@ -167,11 +169,33 @@ class PembelianService
         $p->total = $total;
     }
 
+    /**
+     * Harga jual baru yang diatur owner dari layar penerimaan (mis. harga beli naik). Berlaku di cabang aktif, seperti
+     * mengubah harga di Master Sparepart; ikut transaksi penerimaan, jadi batal bila penerimaannya gagal disimpan.
+     */
+    private function ubahHargaJual(array $daftar): void
+    {
+        foreach ($daftar as $i => $h) {
+            $sat = SparepartSatuan::where('sparepart_id', $h['sparepart_id'])->where('satuan_id', $h['satuan_id'])->first();
+            if (! $sat) {
+                throw ValidationException::withMessages(["harga_jual.$i.satuan_id" => 'Satuan itu tidak ada untuk barang ini, jadi harga jualnya tidak bisa diubah.']);
+            }
+            if ($sat->harga_jual !== (int) $h['harga_jual']) {
+                $sat->update(['harga_jual' => (int) $h['harga_jual']]);
+            }
+        }
+    }
+
     private function prosesTerima(Pembelian $p, array $terima, User $user): Pembelian
     {
-        $p->load('items');
+        $p->load('items.sparepart');
         if ($p->items->isEmpty()) {
             throw ValidationException::withMessages(['items' => 'Tambahkan minimal satu barang sebelum diterima.']);
+        }
+        foreach ($p->items->values() as $i => $item) {
+            if ($item->harga === null) {
+                throw ValidationException::withMessages(["items.$i.harga" => "Isi harga beli {$item->sparepart?->nama} dulu sebelum barang diterima."]);
+            }
         }
 
         foreach ($p->items as $item) {
