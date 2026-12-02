@@ -31,6 +31,7 @@ const NAV = [
     ],
   },
   { label: 'Riwayat Servis', icon: 'riwayat', to: '/riwayat', roles: OK },
+  { label: 'Pengingat Servis', icon: 'pelanggan', to: '/pengingat', roles: OK },
   {
     label: 'Persediaan',
     icon: 'stok',

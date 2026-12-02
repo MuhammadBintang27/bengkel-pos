@@ -29,6 +29,7 @@ const routes = [
   { path: '/transfer/baru', component: () => import('@/views/TransferBaruView.vue'), meta: { roles: OK, title: 'Transfer Baru' } },
   { path: '/transfer/:id(\\d+)', component: () => import('@/views/TransferDetailView.vue'), meta: { roles: OK, title: 'Detail Transfer' } },
   { path: '/cabang', component: () => import('@/views/CabangView.vue'), meta: { roles: ['owner'], title: 'Cabang' } },
+  { path: '/pengingat', component: () => import('@/views/PengingatView.vue'), meta: { roles: OK, title: 'Pengingat Servis' } },
   { path: '/riwayat', component: () => import('@/views/RiwayatView.vue'), meta: { roles: OK, title: 'Riwayat Servis' } },
 
   { path: '/saldo', component: () => import('@/views/SaldoView.vue'), meta: { roles: ['owner'], title: 'Saldo Mekanik' } },

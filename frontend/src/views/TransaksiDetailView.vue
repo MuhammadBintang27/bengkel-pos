@@ -19,7 +19,8 @@ import PageHeader from '@/components/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { useAuthStore } from '@/stores/auth'
 import { METODE, qty as fmtQty, rp, tglJam } from '@/utils/format'
-import { kata } from '@/composables/useIstilah'
+import { kata, Kata } from '@/composables/useIstilah'
+import { waLink } from '@/utils/wa'
 
 const route = useRoute()
 const router = useRouter()
@@ -178,6 +179,23 @@ async function simpanUbah() {
   if (await kirim(() => put(`/transaksi/${id.value}`, { keluhan: ubah.value.keluhan || null, km: ubah.value.km }), 'Data diperbarui')) ubahDialog.value = false
 }
 
+// Pesan WhatsApp ke pemilik sesuai tahap: sedang dikerjakan, siap diambil, atau nota setelah lunas.
+const waUrl = computed(() => {
+  const x = t.value
+  if (!x || x.status === 'batal' || !pemilik.value?.telepon) return null
+  const bengkel = auth.pengaturan.nama_bengkel || 'bengkel kami'
+  const plat = x.kendaraan ? `${Kata.value} ${x.kendaraan.plat}` : ''
+  const halo = `Halo ${pemilik.value.nama},`
+  if (x.status === 'lunas') {
+    const baris = [
+      ...x.jasas.map((j) => `- ${j.nama}: ${rp(j.subtotal)}`),
+      ...x.spareparts.map((s) => `- ${s.nama} ${fmtQty(s.qty)} ${s.satuan}: ${rp(s.subtotal)}`),
+    ]
+    return waLink(pemilik.value.telepon, [`${halo} terima kasih sudah datang ke ${bengkel}.`, `Nota ${x.nomor}, ${tglJam(x.lunas_at)}${plat ? ` (${plat})` : ''}`, ...baris, `Total: ${rp(x.total)}`].join('\n'))
+  }
+  if (x.status === 'selesai') return waLink(pemilik.value.telepon, `${halo} ${plat || 'pesanan Anda'} sudah selesai dikerjakan dan siap diambil di ${bengkel}. Total biaya ${rp(x.total)}. Terima kasih.`)
+  return waLink(pemilik.value.telepon, `${halo} ${plat || 'pesanan Anda'} sedang dikerjakan di ${bengkel}. Kami kabari lagi bila sudah selesai.`)
+})
 const cetak = () => window.open(`/cetak/nota/${id.value}?print=1`, '_blank')
 const sudahBayar = (data) => terima(data)
 const kirimBayar = async (metode, dibayar) => (await post(`/transaksi/${id.value}/bayar`, { metode_bayar: metode, dibayar })).data
@@ -354,6 +372,7 @@ const kirimBayar = async (metode, dibayar) => (await post(`/transaksi/${id.value
             <small v-else-if="kosong" class="muted c">Tambahkan jasa atau sparepart dulu untuk bisa membayar.</small>
           </template>
           <Button v-if="t.status === 'lunas'" label="Cetak Nota" icon="pi pi-print" size="large" fluid @click="cetak" />
+          <Button v-if="waUrl" :label="t.status === 'lunas' ? 'Kirim Nota lewat WhatsApp' : t.status === 'selesai' ? 'Kabari Siap Diambil' : 'Kabari lewat WhatsApp'" icon="pi pi-whatsapp" severity="success" outlined fluid as="a" :href="waUrl" target="_blank" rel="noopener" />
           <Button v-if="t.status === 'batal' || t.status === 'lunas'" label="Transaksi Baru" icon="pi pi-plus" severity="secondary" outlined fluid @click="router.push(servis ? '/servis' : '/kasir')" />
           <Button v-if="t.bisa_batal" label="Batalkan transaksi" icon="pi pi-times" text severity="danger" size="small" fluid @click="batalDialog = true" />
         </div>

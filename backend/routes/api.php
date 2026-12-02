@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\PembelianController;
 use App\Http\Controllers\Api\PencairanController;
 use App\Http\Controllers\Api\PengaturanController;
 use App\Http\Controllers\Api\PengeluaranController;
+use App\Http\Controllers\Api\PengingatController;
 use App\Http\Controllers\Api\PenjualanController;
 use App\Http\Controllers\Api\ShiftController;
 use App\Http\Controllers\Api\SparepartController;
@@ -45,6 +46,8 @@ Route::middleware(['auth:sanctum', 'aktif', 'cabang'])->group(function () {
         Route::get('laporan/kas', KasController::class);
         Route::get('shift', [ShiftController::class, 'index']);
         Route::get('pengeluaran', [PengeluaranController::class, 'index']);
+        Route::get('pengingat', [PengingatController::class, 'index']);
+        Route::post('pengingat/{id}/tandai', [PengingatController::class, 'tandai'])->whereNumber('id');
         Route::post('pengeluaran', [PengeluaranController::class, 'store'])->middleware('lisensi');
         Route::get('shift/riwayat', [ShiftController::class, 'riwayat']);
         Route::get('shift/{id}', [ShiftController::class, 'show'])->whereNumber('id');
