@@ -66,6 +66,7 @@ const filter = computed(() => list.state.q || list.state.kategori_id || list.sta
 
 <template>
   <PageHeader title="Stok Sparepart" subtitle="Sisa barang di bengkel, peringatan stok menipis, dan riwayat pergerakannya.">
+    <Button v-if="auth.role === 'owner'" label="Stok Opname" icon="pi pi-list-check" severity="secondary" outlined @click="router.push('/stok/opname')" />
     <Button label="Terima Barang" icon="pi pi-truck" @click="router.push('/pembelian/baru')" />
   </PageHeader>
 

@@ -109,6 +109,37 @@ class StokController extends Controller
     }
 
     /** Koreksi HPP yang salah input (owner). */
+    /** Stok opname: hasil hitung fisik banyak barang sekaligus. Barang yang hasilnya sama dengan stok sistem dilewati. */
+    public function opname(Request $r, StokService $svc)
+    {
+        $d = $r->validate([
+            'keterangan' => ['required', 'string', 'min:3', 'max:200'],
+            'items' => ['required', 'array', 'min:1', 'max:2000'],
+            'items.*.sparepart_id' => ['required', 'integer', 'distinct', 'exists:spareparts,id'],
+            'items.*.stok_baru' => ['required', 'numeric', 'min:0', 'max:9999999'],
+        ], ['keterangan.required' => 'Tulis keterangan opname (mis. opname akhir bulan).', 'items.required' => 'Belum ada barang yang dihitung.']);
+
+        // semua atau tidak sama sekali: opname yang setengah tersimpan lebih membingungkan daripada gagal
+        $hasil = DB::transaction(function () use ($d, $r, $svc) {
+            $diubah = 0;
+            $nilai = 0;
+            foreach ($d['items'] as $item) {
+                $sp = Sparepart::findOrFail($item['sparepart_id']);
+                $selisih = round((float) $item['stok_baru'] - (float) $sp->stok, 2);
+                if ($selisih == 0) {
+                    continue;
+                }
+                $svc->sesuaikan($sp->id, (float) $item['stok_baru'], $r->user(), "Stok opname: {$d['keterangan']}");
+                $diubah++;
+                $nilai += (int) round($selisih * $sp->hpp);
+            }
+
+            return ['diubah' => $diubah, 'sama' => count($d['items']) - $diubah, 'nilai_selisih' => $nilai];
+        });
+
+        return response()->json(['data' => $hasil, 'message' => "Stok opname tersimpan: {$hasil['diubah']} barang disesuaikan, {$hasil['sama']} sudah sesuai."]);
+    }
+
     public function koreksiHpp(Request $r, int $id, StokService $svc)
     {
         $d = $r->validate([

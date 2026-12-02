@@ -132,6 +132,7 @@ Route::middleware(['auth:sanctum', 'aktif', 'cabang'])->group(function () {
         Route::post('impor-sparepart', [ImporSparepartController::class, 'impor']);
         Route::apiResource('sparepart', SparepartController::class);
         Route::post('pembelian/{id}/batal', [PembelianController::class, 'batal'])->whereNumber('id');
+        Route::post('stok/opname', [StokController::class, 'opname']);
         Route::post('stok/{id}/penyesuaian', [StokController::class, 'penyesuaian'])->whereNumber('id');
         Route::post('stok/{id}/koreksi-hpp', [StokController::class, 'koreksiHpp'])->whereNumber('id');
         Route::prefix('akuntansi')->group(function () {

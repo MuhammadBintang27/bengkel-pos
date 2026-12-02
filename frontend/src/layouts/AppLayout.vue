@@ -39,6 +39,7 @@ const NAV = [
     children: [
       { label: 'Penerimaan Barang', to: '/pembelian' },
       { label: 'Stok Sparepart', to: '/stok' },
+      { label: 'Stok Opname', to: '/stok/opname', roles: ['owner'] },
       { label: 'Transfer Stok', to: '/transfer', jika: (a) => a.cabang.jumlah > 1 },
     ],
   },
