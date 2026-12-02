@@ -69,6 +69,9 @@ class BangunJurnal extends Command
         foreach (SaldoMutasi::where('jenis', 'kasbon')->orderBy('id')->get() as $k) {
             $kerja('kasbon', $k->id, 'kasbon', fn () => $j->kasbon($k, null));
         }
+        foreach (\App\Models\Retur::orderBy('id')->get() as $r) {
+            $kerja('retur', $r->id, 'retur', fn () => $r->jenis === 'pelanggan' ? $j->returPelanggan($r, null) : $j->returSupplier($r, null));
+        }
         foreach (\App\Models\Pengeluaran::whereNull('batal_at')->orderBy('id')->get() as $p) {
             $kerja('pengeluaran', $p->id, 'pengeluaran', fn () => $j->pengeluaran($p, null));
         }

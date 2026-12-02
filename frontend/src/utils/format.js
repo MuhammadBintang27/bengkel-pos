@@ -65,6 +65,8 @@ export const JENIS_STOK = {
   koreksi_hpp: { label: 'Koreksi HPP', severity: 'contrast' },
   transfer_keluar: { label: 'Dikirim ke cabang', severity: 'warn' },
   transfer_masuk: { label: 'Dari cabang lain', severity: 'success' },
+  retur_masuk: { label: 'Retur dari pelanggan', severity: 'success' },
+  retur_keluar: { label: 'Retur ke supplier', severity: 'warn' },
 }
 
 export const STATUS_BELI = {

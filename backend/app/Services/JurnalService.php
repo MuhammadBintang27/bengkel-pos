@@ -8,6 +8,7 @@ use App\Models\Pembelian;
 use App\Models\Pelunasan;
 use App\Models\Pencairan;
 use App\Models\Pengeluaran;
+use App\Models\Retur;
 use App\Models\SaldoMutasi;
 use App\Models\Transaksi;
 use App\Models\User;
@@ -91,6 +92,23 @@ class JurnalService
     public function pelunasan(Pelunasan $p, Transaksi $t, ?User $user): ?Jurnal
     {
         return $this->catat('pelunasan', $p->id, "Pelunasan bon {$t->nomor}", [[$this->kas($p->metode, true), $p->jumlah, 0], ['1303', 0, $p->jumlah]], $user, $p->created_at);
+    }
+
+    /** Retur dari pelanggan: pendapatan sparepart berkurang, uang kembali atau bon terpotong, barang kembali ke persediaan. */
+    public function returPelanggan(Retur $r, ?User $user): ?Jurnal
+    {
+        return $this->catat('retur', $r->id, "Retur {$r->nomor}", [
+            ['4102', $r->total, 0], [$this->kas($r->sumber), 0, $r->tunai], ['1303', 0, $r->potong],
+            ['1201', $r->hpp, 0], ['5101', 0, $r->hpp],
+        ], $user, $r->created_at);
+    }
+
+    /** Retur ke supplier: persediaan berkurang senilai harga beli; utang tempo terpotong atau uangnya kembali. */
+    public function returSupplier(Retur $r, ?User $user): ?Jurnal
+    {
+        return $this->catat('retur', $r->id, "Retur ke supplier {$r->nomor}", [
+            ['2101', $r->potong, 0], [$this->kas($r->sumber), $r->tunai, 0], ['1201', 0, $r->total],
+        ], $user, $r->created_at);
     }
 
     /** Barang diterima dari supplier: persediaan bertambah, utang usaha bertambah. */

@@ -81,6 +81,9 @@ class PembelianService
             if ($p->status !== 'diterima') {
                 throw ValidationException::withMessages(['status' => $p->status === 'batal' ? 'Penerimaan ini sudah dibatalkan.' : 'Draft cukup dihapus, tidak perlu dibatalkan.']);
             }
+            if (\App\Models\Retur::where('pembelian_id', $p->id)->exists()) {
+                throw ValidationException::withMessages(['status' => 'Sebagian barang penerimaan ini sudah diretur ke supplier, jadi tidak bisa dibatalkan.']);
+            }
 
             foreach ($p->items as $item) {
                 try {

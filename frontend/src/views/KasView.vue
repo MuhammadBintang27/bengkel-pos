@@ -12,7 +12,7 @@ const error = ref('')
 const tanggal = ref(new Date())
 
 const uang = (n) => (n < 0 ? '-' : '') + rp(Math.abs(n))
-const IKON_KELUAR = { kasbon: 'pi pi-wallet', pencairan: 'pi pi-users', supplier: 'pi pi-truck', pengeluaran: 'pi pi-receipt', prive: 'pi pi-user-minus' }
+const IKON_KELUAR = { kasbon: 'pi pi-wallet', pencairan: 'pi pi-users', supplier: 'pi pi-truck', pengeluaran: 'pi pi-receipt', prive: 'pi pi-user-minus', retur: 'pi pi-replay' }
 const hariIni = () => d.value?.tanggal === ymd(new Date())
 
 async function load() {
@@ -61,7 +61,7 @@ watch(tanggal, (v) => v && load())
           <li v-for="(k, i) in d.keluar" :key="i">
             <i :class="IKON_KELUAR[k.jenis]" class="ikon" />
             <span class="teks">{{ k.keterangan }}</span>
-            <strong class="num">{{ rp(k.jumlah) }}</strong>
+            <strong class="num">{{ uang(k.jumlah) }}</strong>
           </li>
         </ul>
         <p v-else class="kosong muted">Tidak ada uang keluar dari laci.</p>

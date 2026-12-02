@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class TransaksiSparepart extends Model
 {
@@ -19,6 +20,11 @@ class TransaksiSparepart extends Model
     public function getSubtotalAttribute(): int
     {
         return (int) round($this->qty * $this->harga) - $this->diskon;
+    }
+
+    public function sparepart(): BelongsTo
+    {
+        return $this->belongsTo(Sparepart::class)->withTrashed();
     }
 
     public function hppTotal(): int

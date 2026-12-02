@@ -127,7 +127,7 @@ const periode = computed(() => (d.value ? (d.value.dari === d.value.sampai ? tgl
   <div v-if="d" class="isi" :class="{ pudar: memuat }">
     <section class="stats">
       <StatCard icon="kas" label="Omzet" :value="rp(d.ringkas.omzet)" :hint="`${d.ringkas.transaksi} transaksi lunas`" tone="green" />
-      <StatCard icon="laporan" label="Laba kotor" :value="rp(d.ringkas.laba_kotor)" hint="Omzet dikurangi modal barang dan komisi" :tone="d.ringkas.laba_kotor < 0 ? 'red' : 'primary'" />
+      <StatCard icon="laporan" label="Laba kotor" :value="rp(d.ringkas.laba_kotor)" :hint="d.ringkas.retur ? `Sudah dikurangi retur ${rp(d.ringkas.retur)}` : 'Omzet dikurangi modal barang dan komisi'" :tone="d.ringkas.laba_kotor < 0 ? 'red' : 'primary'" />
       <StatCard icon="mekanik" label="Komisi mekanik" :value="rp(d.ringkas.komisi)" hint="Bagian mekanik dari jasa" tone="orange" />
       <StatCard icon="stok" label="Modal barang (HPP)" :value="rp(d.ringkas.hpp)" hint="Harga beli sparepart yang terjual" />
       <StatCard icon="laporan" label="Pengeluaran operasional" :value="rp(d.ringkas.pengeluaran)" hint="Listrik, bensin, gaji, sewa, dan lainnya" tone="orange" />

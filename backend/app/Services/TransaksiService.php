@@ -340,6 +340,9 @@ class TransaksiService
             if ($lunas && ! $user->isOwner()) {
                 throw ValidationException::withMessages(['alasan' => 'Transaksi yang sudah lunas hanya bisa dibatalkan oleh owner.']);
             }
+            if (\App\Models\Retur::where('transaksi_id', $t->id)->exists()) {
+                throw ValidationException::withMessages(['alasan' => 'Sebagian barang transaksi ini sudah diretur, jadi tidak bisa dibatalkan.']);
+            }
             if ($t->pelunasans()->exists()) {
                 throw ValidationException::withMessages(['alasan' => 'Bon transaksi ini sudah pernah dibayar, jadi tidak bisa dibatalkan. Pakai retur untuk barang yang dikembalikan.']);
             }

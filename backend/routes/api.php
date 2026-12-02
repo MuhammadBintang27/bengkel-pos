@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\PenjualanController;
 use App\Http\Controllers\Api\PiutangController;
 use App\Http\Controllers\Api\ShiftController;
 use App\Http\Controllers\Api\SparepartController;
+use App\Http\Controllers\Api\ReturController;
 use App\Http\Controllers\Api\RiwayatController;
 use App\Http\Controllers\Api\StokController;
 use App\Http\Controllers\Api\TransaksiController;
@@ -130,6 +131,9 @@ Route::middleware(['auth:sanctum', 'aktif', 'cabang'])->group(function () {
         Route::get('pencairan', [PencairanController::class, 'index']);
         Route::post('pencairan/{id}/batal', [PencairanController::class, 'batal'])->whereNumber('id');
         Route::post('pengeluaran/{id}/batal', [PengeluaranController::class, 'batal'])->whereNumber('id');
+        Route::get('retur', [ReturController::class, 'index']);
+        Route::get('retur/sumber/{jenis}/{id}', [ReturController::class, 'sumber'])->whereIn('jenis', ['pelanggan', 'supplier'])->whereNumber('id');
+        Route::post('retur', [ReturController::class, 'store']);
 
         Route::get('impor-sparepart/template', [ImporSparepartController::class, 'template']);
         Route::post('impor-sparepart', [ImporSparepartController::class, 'impor']);

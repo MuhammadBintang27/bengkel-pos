@@ -27,6 +27,7 @@ const routes = [
   { path: '/stok', component: () => import('@/views/StokView.vue'), meta: { roles: OK, title: 'Stok Sparepart' } },
   { path: '/stok/opname', component: () => import('@/views/StokOpnameView.vue'), meta: { roles: ['owner'], title: 'Stok Opname' } },
   { path: '/stok/:id(\\d+)', component: () => import('@/views/KartuStokView.vue'), meta: { roles: OK, title: 'Kartu Stok' } },
+  { path: '/retur', component: () => import('@/views/ReturView.vue'), meta: { roles: ['owner'], title: 'Retur Barang' } },
   { path: '/transfer', component: () => import('@/views/TransferListView.vue'), meta: { roles: OK, title: 'Transfer Stok' } },
   { path: '/transfer/baru', component: () => import('@/views/TransferBaruView.vue'), meta: { roles: OK, title: 'Transfer Baru' } },
   { path: '/transfer/:id(\\d+)', component: () => import('@/views/TransferDetailView.vue'), meta: { roles: OK, title: 'Detail Transfer' } },

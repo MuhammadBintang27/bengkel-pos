@@ -8,6 +8,7 @@ use App\Models\Pembelian;
 use App\Models\Pelunasan;
 use App\Models\Pencairan;
 use App\Models\Pengeluaran;
+use App\Models\Retur;
 use App\Models\SaldoMutasi;
 use App\Models\Shift;
 use App\Models\Transaksi;
@@ -50,6 +51,11 @@ class KasService
                 ->map(fn ($p) => ['jenis' => 'supplier', 'keterangan' => "Bayar supplier {$p->supplier?->nama} ({$p->nomor})", 'jumlah' => $p->total]))
             ->merge(Pengeluaran::where('sumber', 'laci')->whereNull('batal_at')->tap(fn ($q) => $di($q, 'created_at', 'tanggal'))->get()
                 ->map(fn ($p) => ['jenis' => 'pengeluaran', 'keterangan' => $p->kategori.($p->keterangan ? ": {$p->keterangan}" : ''), 'jumlah' => $p->jumlah]))
+            // retur pelanggan mengeluarkan uang dari laci; uang kembali dari supplier justru menambah laci (keluar negatif)
+            ->merge(Retur::where('sumber', 'laci')->where('tunai', '>', 0)->tap(fn ($q) => $di($q, 'created_at'))->get()
+                ->map(fn ($r) => $r->jenis === 'pelanggan'
+                    ? ['jenis' => 'retur', 'keterangan' => "Uang retur {$r->nomor}", 'jumlah' => $r->tunai]
+                    : ['jenis' => 'retur', 'keterangan' => "Uang kembali dari supplier ({$r->nomor})", 'jumlah' => -$r->tunai]))
             // Prive dari laci (pemilik mengambil uang) juga mengurangi isi laci.
             ->merge(Jurnal::where('sumber_tipe', 'prive')->whereNull('balik_dari')->tap(fn ($q) => $di($q, 'created_at', 'tanggal'))
                 ->whereHas('baris', fn ($b) => $b->where('kredit', '>', 0)->whereHas('akun', fn ($a) => $a->where('kode', '1101')))->with('baris.akun')->get()

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Cabang;
 use App\Models\Pembelian;
 use App\Models\Pengeluaran;
+use App\Models\Retur;
 use App\Models\Sparepart;
 use App\Models\Transaksi;
 use Carbon\Carbon;
@@ -31,7 +32,9 @@ class LaporanController extends Controller
         $pengeluaran = Pengeluaran::whereNull('batal_at')->whereBetween('tanggal', [$dari->toDateString(), $sampai->toDateString()])
             ->selectRaw('kategori, count(*) as jumlah, sum(jumlah) as total')->groupBy('kategori')->orderByDesc(DB::raw('sum(jumlah)'))->get()
             ->map(fn ($x) => ['kategori' => $x->kategori, 'jumlah' => (int) $x->jumlah, 'total' => (int) $x->total])->values();
-        $labaKotor = (int) ($t->omzet - $t->hpp - $t->komisi);
+        $retur = Retur::where('jenis', 'pelanggan')->whereBetween('created_at', [$dari, $sampai])->selectRaw('coalesce(sum(total),0) as total, coalesce(sum(hpp),0) as hpp')->first();
+        // barang yang dikembalikan pelanggan mengurangi laba sebesar harga jualnya dikurangi modalnya yang kembali
+        $labaKotor = (int) ($t->omzet - $t->hpp - $t->komisi - $retur->total + $retur->hpp);
 
         // Per hari bila rentang ≤ 31 hari, selain itu per bulan.
         $harian = $dari->diffInDays($sampai) <= 31;
@@ -46,7 +49,7 @@ class LaporanController extends Controller
             'ringkas' => [
                 'transaksi' => (int) $t->jumlah, 'omzet' => (int) $t->omzet, 'jasa' => (int) $t->jasa, 'sparepart' => (int) $t->sparepart,
                 'diskon' => (int) $t->diskon, 'hpp' => (int) $t->hpp, 'komisi' => (int) $t->komisi,
-                'laba_kotor' => $labaKotor,
+                'laba_kotor' => $labaKotor, 'retur' => (int) $retur->total,
                 'pengeluaran' => (int) $pengeluaran->sum('total'), 'laba_bersih' => $labaKotor - (int) $pengeluaran->sum('total'),
             ],
             'grafik' => ['per' => $harian ? 'hari' : 'bulan', 'data' => $grafik],

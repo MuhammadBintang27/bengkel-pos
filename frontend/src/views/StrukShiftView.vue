@@ -74,14 +74,14 @@ const cetak = () => window.print()
 
       <section v-if="s.rincian.keluar.length">
         <h4>Keluar dari laci</h4>
-        <div v-for="(k, i) in s.rincian.keluar" :key="i" class="rw"><span>{{ k.keterangan }}</span><span class="num">{{ rp(k.jumlah) }}</span></div>
-        <div class="rw"><strong>Total keluar</strong><strong class="num">{{ rp(s.rincian.total_keluar) }}</strong></div>
+        <div v-for="(k, i) in s.rincian.keluar" :key="i" class="rw"><span>{{ k.keterangan }}</span><span class="num">{{ uang(k.jumlah) }}</span></div>
+        <div class="rw"><strong>Total keluar</strong><strong class="num">{{ uang(s.rincian.total_keluar) }}</strong></div>
       </section>
 
       <hr />
       <div class="rw"><span>Modal awal</span><span class="num">{{ rp(s.modal_awal) }}</span></div>
       <div class="rw"><span>Tunai masuk</span><span class="num">{{ rp(s.rincian.tunai_masuk) }}</span></div>
-      <div class="rw"><span>Keluar dari laci</span><span class="num">-{{ rp(s.rincian.total_keluar) }}</span></div>
+      <div class="rw"><span>Keluar dari laci</span><span class="num">{{ uang(-s.rincian.total_keluar) }}</span></div>
       <div class="rw"><span>Seharusnya</span><span class="num">{{ uang(s.seharusnya) }}</span></div>
       <div class="rw"><span>Uang fisik</span><span class="num">{{ rp(s.uang_fisik) }}</span></div>
       <div class="rw total"><span>Selisih</span><span class="num">{{ selisih(s.uang_fisik - s.seharusnya) }}</span></div>
