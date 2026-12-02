@@ -1,4 +1,4 @@
-# Rancangan KunciPas — Kasir dan Manajemen Bengkel
+# Rancangan SIMOTO — Sistem Informasi Manajemen Otomotif
 
 Sistem kasir, servis, stok, pembelian, dan komisi mekanik untuk satu bengkel motor. Satu codebase yang bisa dipasang **lokal** (PC kasir) maupun di **shared hosting**.
 
