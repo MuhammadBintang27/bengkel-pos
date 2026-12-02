@@ -6,6 +6,7 @@ use App\Models\Akun;
 use App\Models\Jurnal;
 use App\Models\Pembelian;
 use App\Models\Pencairan;
+use App\Models\Pengeluaran;
 use App\Models\SaldoMutasi;
 use App\Models\Transaksi;
 use App\Models\User;
@@ -19,7 +20,8 @@ use LogicException;
  * Jurnal tidak pernah diubah atau dihapus; kesalahan dikoreksi dengan jurnal pembalik (balik()).
  *
  * Akun: 1101 Kas Laci, 1102 Bank/QRIS, 1201 Persediaan, 1301 Piutang Kasbon, 2101 Utang Usaha, 2201 Utang Komisi,
- * 3101 Modal, 4101 Pendapatan Jasa, 4102 Pendapatan Sparepart, 5101 HPP, 5201 Beban Komisi, 5301 Selisih Persediaan.
+ * 3101 Modal, 4101 Pendapatan Jasa, 4102 Pendapatan Sparepart, 5101 HPP, 5201 Beban Komisi, 5301 Selisih Persediaan,
+ * 5401 Beban Operasional.
  */
 class JurnalService
 {
@@ -126,6 +128,12 @@ class JurnalService
             ['1201', max($nilai, 0), max(-$nilai, 0)],
             ['5301', max(-$nilai, 0), max($nilai, 0)],
         ], $user, $tanggal);
+    }
+
+    /** Pengeluaran operasional: beban bertambah, kas (laci atau luar) berkurang. */
+    public function pengeluaran(Pengeluaran $p, ?User $user): ?Jurnal
+    {
+        return $this->catat('pengeluaran', $p->id, "Pengeluaran {$p->kategori}", [['5401', $p->jumlah, 0], [$this->kas($p->sumber), 0, $p->jumlah]], $user, $p->tanggal);
     }
 
     /** Prive: pemilik mengambil uang untuk keperluan pribadi. Mengurangi ekuitas dan kas (laci atau luar). */

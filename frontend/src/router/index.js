@@ -14,6 +14,7 @@ const routes = [
   { path: '/kasir', component: () => import('@/views/KasirView.vue'), meta: { roles: OK, title: 'Kasir Sparepart' } },
   { path: '/shift/riwayat', component: () => import('@/views/RiwayatShiftView.vue'), meta: { roles: OK, title: 'Riwayat Shift' } },
   { path: '/shift', component: () => import('@/views/ShiftView.vue'), meta: { roles: OK, title: 'Shift Kasir' } },
+  { path: '/pengeluaran', component: () => import('@/views/PengeluaranView.vue'), meta: { roles: OK, title: 'Pengeluaran' } },
   { path: '/transaksi', component: () => import('@/views/TransaksiListView.vue'), meta: { roles: OK, title: 'Daftar Transaksi' } },
   { path: '/transaksi/servis/baru', redirect: '/servis' }, // form lengkap sudah menjadi bagian Papan Servis
   { path: '/transaksi/penjualan/baru', redirect: '/kasir' },

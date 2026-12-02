@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Cabang;
 use App\Models\Pembelian;
+use App\Models\Pengeluaran;
 use App\Models\Sparepart;
 use App\Models\Transaksi;
 use Carbon\Carbon;
@@ -27,6 +28,11 @@ class LaporanController extends Controller
         $lunas = fn () => Transaksi::where('status', 'lunas')->whereBetween('lunas_at', [$dari, $sampai]);
         $t = $lunas()->selectRaw('count(*) as jumlah, coalesce(sum(total),0) as omzet, coalesce(sum(total_jasa),0) as jasa, coalesce(sum(total_sparepart),0) as sparepart, coalesce(sum(total_diskon),0) as diskon, coalesce(sum(total_hpp),0) as hpp, coalesce(sum(total_komisi),0) as komisi')->first();
 
+        $pengeluaran = Pengeluaran::whereNull('batal_at')->whereBetween('tanggal', [$dari->toDateString(), $sampai->toDateString()])
+            ->selectRaw('kategori, count(*) as jumlah, sum(jumlah) as total')->groupBy('kategori')->orderByDesc(DB::raw('sum(jumlah)'))->get()
+            ->map(fn ($x) => ['kategori' => $x->kategori, 'jumlah' => (int) $x->jumlah, 'total' => (int) $x->total])->values();
+        $labaKotor = (int) ($t->omzet - $t->hpp - $t->komisi);
+
         // Per hari bila rentang ≤ 31 hari, selain itu per bulan.
         $harian = $dari->diffInDays($sampai) <= 31;
         // Dikelompokkan di PHP (bukan SQL) supaya sama di SQLite dan MySQL.
@@ -40,7 +46,8 @@ class LaporanController extends Controller
             'ringkas' => [
                 'transaksi' => (int) $t->jumlah, 'omzet' => (int) $t->omzet, 'jasa' => (int) $t->jasa, 'sparepart' => (int) $t->sparepart,
                 'diskon' => (int) $t->diskon, 'hpp' => (int) $t->hpp, 'komisi' => (int) $t->komisi,
-                'laba_kotor' => (int) ($t->omzet - $t->hpp - $t->komisi),
+                'laba_kotor' => $labaKotor,
+                'pengeluaran' => (int) $pengeluaran->sum('total'), 'laba_bersih' => $labaKotor - (int) $pengeluaran->sum('total'),
             ],
             'grafik' => ['per' => $harian ? 'hari' : 'bulan', 'data' => $grafik],
             'metode' => $lunas()->selectRaw('metode_bayar as metode, count(*) as jumlah, sum(total) as total')->groupBy('metode_bayar')->get()
@@ -50,6 +57,7 @@ class LaporanController extends Controller
                 ->groupBy('m.id', 'm.nama')->orderByDesc(DB::raw('sum(jm.komisi)'))
                 ->selectRaw('m.nama, count(*) as jasa, sum(jm.komisi) as komisi')->get()
                 ->map(fn ($x) => ['nama' => $x->nama, 'jasa' => (int) $x->jasa, 'komisi' => (int) $x->komisi])->values(),
+            'pengeluaran' => $pengeluaran,
             'sparepart_terlaris' => $this->terlaris($dari, $sampai),
             'pembelian' => Pembelian::query()->join('suppliers as s', 's.id', '=', 'pembelians.supplier_id')
                 ->where('pembelians.status', 'diterima')->whereDate('pembelians.tanggal_faktur', '>=', $dari)->whereDate('pembelians.tanggal_faktur', '<=', $sampai)

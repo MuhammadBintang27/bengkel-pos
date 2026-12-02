@@ -103,6 +103,7 @@ const sumber = computed(() => [
 const caraBayar = computed(() =>
   Object.entries(METODE).map(([k, m], warna) => ({ nama: m.label, nilai: d.value.metode.find((x) => x.metode === k)?.total || 0, warna })),
 )
+const maksKeluar = computed(() => Math.max(1, ...(d.value?.pengeluaran.map((x) => x.total) ?? [0])))
 const maksBeli = computed(() => Math.max(1, ...(d.value?.pembelian.map((x) => x.total) ?? [0])))
 const maksQty = computed(() => Math.max(1, ...(d.value?.sparepart_terlaris.map((x) => x.nilai) ?? [0])))
 const maksKomisi = computed(() => Math.max(1, ...(d.value?.komisi_mekanik.map((x) => x.komisi) ?? [0])))
@@ -126,6 +127,8 @@ const periode = computed(() => (d.value ? (d.value.dari === d.value.sampai ? tgl
       <StatCard icon="laporan" label="Laba kotor" :value="rp(d.ringkas.laba_kotor)" hint="Omzet dikurangi modal barang dan komisi" :tone="d.ringkas.laba_kotor < 0 ? 'red' : 'primary'" />
       <StatCard icon="mekanik" label="Komisi mekanik" :value="rp(d.ringkas.komisi)" hint="Bagian mekanik dari jasa" tone="orange" />
       <StatCard icon="stok" label="Modal barang (HPP)" :value="rp(d.ringkas.hpp)" hint="Harga beli sparepart yang terjual" />
+      <StatCard icon="laporan" label="Pengeluaran operasional" :value="rp(d.ringkas.pengeluaran)" hint="Listrik, bensin, gaji, sewa, dan lainnya" tone="orange" />
+      <StatCard icon="kas" label="Laba bersih" :value="(d.ringkas.laba_bersih < 0 ? '-' : '') + rp(Math.abs(d.ringkas.laba_bersih))" hint="Laba kotor dikurangi pengeluaran" :tone="d.ringkas.laba_bersih < 0 ? 'red' : 'green'" />
     </section>
 
     <section class="panel kotak">
@@ -185,6 +188,20 @@ const periode = computed(() => (d.value ? (d.value.dari === d.value.sampai ? tgl
         </ol>
         <p v-else class="kosong muted">Belum ada sparepart terjual pada periode ini.</p>
       </div>
+    </section>
+
+    <section class="panel kotak">
+      <h3>Pengeluaran per jenis</h3>
+      <ul v-if="d.pengeluaran.length" class="peringkat polos">
+        <li v-for="p in d.pengeluaran" :key="p.kategori">
+          <span class="teks">
+            {{ p.kategori }}<small class="muted">{{ p.jumlah }} kali</small>
+            <span class="bar"><i :style="{ width: `${(p.total / maksKeluar) * 100}%` }" /></span>
+          </span>
+          <strong class="num">{{ rp(p.total) }}</strong>
+        </li>
+      </ul>
+      <p v-else class="kosong muted">Tidak ada pengeluaran pada periode ini.</p>
     </section>
 
     <section class="panel kotak">

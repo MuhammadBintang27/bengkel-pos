@@ -6,6 +6,7 @@ use App\Models\Cabang;
 use App\Models\Jurnal;
 use App\Models\Pembelian;
 use App\Models\Pencairan;
+use App\Models\Pengeluaran;
 use App\Models\SaldoMutasi;
 use App\Models\Shift;
 use App\Models\Transaksi;
@@ -39,6 +40,8 @@ class KasService
                 ->map(fn ($c) => ['jenis' => 'pencairan', 'keterangan' => "Pencairan {$c->nomor} ({$c->mekanik?->nama})", 'jumlah' => $c->dibayar]))
             ->merge(Pembelian::with('supplier:id,nama')->where('status', 'diterima')->where('status_bayar', 'lunas')->where('sumber', 'laci')->tap(fn ($q) => $di($q, 'dibayar_at'))->get()
                 ->map(fn ($p) => ['jenis' => 'supplier', 'keterangan' => "Bayar supplier {$p->supplier?->nama} ({$p->nomor})", 'jumlah' => $p->total]))
+            ->merge(Pengeluaran::where('sumber', 'laci')->whereNull('batal_at')->tap(fn ($q) => $di($q, 'created_at', 'tanggal'))->get()
+                ->map(fn ($p) => ['jenis' => 'pengeluaran', 'keterangan' => $p->kategori.($p->keterangan ? ": {$p->keterangan}" : ''), 'jumlah' => $p->jumlah]))
             // Prive dari laci (pemilik mengambil uang) juga mengurangi isi laci.
             ->merge(Jurnal::where('sumber_tipe', 'prive')->whereNull('balik_dari')->tap(fn ($q) => $di($q, 'created_at', 'tanggal'))
                 ->whereHas('baris', fn ($b) => $b->where('kredit', '>', 0)->whereHas('akun', fn ($a) => $a->where('kode', '1101')))->with('baris.akun')->get()

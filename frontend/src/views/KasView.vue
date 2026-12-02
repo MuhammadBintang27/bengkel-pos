@@ -12,7 +12,7 @@ const error = ref('')
 const tanggal = ref(new Date())
 
 const uang = (n) => (n < 0 ? '-' : '') + rp(Math.abs(n))
-const IKON_KELUAR = { kasbon: 'pi pi-wallet', pencairan: 'pi pi-users', supplier: 'pi pi-truck' }
+const IKON_KELUAR = { kasbon: 'pi pi-wallet', pencairan: 'pi pi-users', supplier: 'pi pi-truck', pengeluaran: 'pi pi-receipt', prive: 'pi pi-user-minus' }
 const hariIni = () => d.value?.tanggal === ymd(new Date())
 
 async function load() {
@@ -38,7 +38,7 @@ watch(tanggal, (v) => v && load())
   <template v-else>
     <section class="stats">
       <StatCard icon="kas" label="Uang masuk" :value="rp(d.total_masuk)" hint="Dari semua pembayaran pelanggan" tone="green" />
-      <StatCard icon="laporan" label="Uang keluar dari laci" :value="rp(d.total_keluar)" hint="Kasbon, gaji komisi, bayar supplier" tone="orange" />
+      <StatCard icon="laporan" label="Uang keluar dari laci" :value="rp(d.total_keluar)" hint="Kasbon, komisi, supplier, pengeluaran" tone="orange" />
       <StatCard icon="kas" label="Tunai yang seharusnya di laci" :value="uang(d.selisih_laci)" :hint="`Tunai masuk ${rp(d.tunai_masuk)} dikurangi uang keluar`" :tone="d.selisih_laci < 0 ? 'red' : 'primary'" />
     </section>
 

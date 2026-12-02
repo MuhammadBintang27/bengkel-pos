@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\PapanController;
 use App\Http\Controllers\Api\PembelianController;
 use App\Http\Controllers\Api\PencairanController;
 use App\Http\Controllers\Api\PengaturanController;
+use App\Http\Controllers\Api\PengeluaranController;
 use App\Http\Controllers\Api\PenjualanController;
 use App\Http\Controllers\Api\ShiftController;
 use App\Http\Controllers\Api\SparepartController;
@@ -43,6 +44,8 @@ Route::middleware(['auth:sanctum', 'aktif', 'cabang'])->group(function () {
         Route::get('papan', PapanController::class);
         Route::get('laporan/kas', KasController::class);
         Route::get('shift', [ShiftController::class, 'index']);
+        Route::get('pengeluaran', [PengeluaranController::class, 'index']);
+        Route::post('pengeluaran', [PengeluaranController::class, 'store'])->middleware('lisensi');
         Route::get('shift/riwayat', [ShiftController::class, 'riwayat']);
         Route::get('shift/{id}', [ShiftController::class, 'show'])->whereNumber('id');
         Route::post('shift', [ShiftController::class, 'buka'])->middleware('lisensi');
@@ -120,6 +123,7 @@ Route::middleware(['auth:sanctum', 'aktif', 'cabang'])->group(function () {
         Route::post('saldo/{id}/cairkan', [PencairanController::class, 'cairkan'])->whereNumber('id');
         Route::get('pencairan', [PencairanController::class, 'index']);
         Route::post('pencairan/{id}/batal', [PencairanController::class, 'batal'])->whereNumber('id');
+        Route::post('pengeluaran/{id}/batal', [PengeluaranController::class, 'batal'])->whereNumber('id');
 
         Route::get('impor-sparepart/template', [ImporSparepartController::class, 'template']);
         Route::post('impor-sparepart', [ImporSparepartController::class, 'impor']);
