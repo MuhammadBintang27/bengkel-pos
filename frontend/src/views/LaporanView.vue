@@ -3,7 +3,9 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { errMsg, get } from '@/api/http'
 import PageHeader from '@/components/PageHeader.vue'
 import StatCard from '@/components/StatCard.vue'
-import { qty, rp, tgl, ymd } from '@/utils/format'
+import GrafikDonat from '@/components/GrafikDonat.vue'
+import { METODE, qty, rp, tgl, ymd } from '@/utils/format'
+import { WARNA, isiKosong } from '@/utils/grafik'
 
 const d = ref(null)
 const error = ref('')
@@ -43,8 +45,66 @@ async function load() {
 }
 onMounted(load)
 
-const maks = computed(() => Math.max(1, ...(d.value?.grafik.data.map((x) => x.omzet) ?? [0])))
 const labelBar = (k) => (d.value.grafik.per === 'hari' ? tgl(k) : new Date(`${k}-01`).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }))
+const labelSumbu = (k) =>
+  new Date(d.value.grafik.per === 'hari' ? k : `${k}-01`).toLocaleDateString('id-ID', d.value.grafik.per === 'hari' ? { day: 'numeric', month: 'short' } : { month: 'short', year: '2-digit' })
+const ringkasRp = (n) => 'Rp' + Number(n).toLocaleString('id-ID', { notation: 'compact' })
+
+// Warna grafik mengikuti mode terang/gelap; dibaca ulang tiap data dimuat.
+const tampilan = computed(() => {
+  d.value // eslint-disable-line no-unused-expressions
+  const gelap = document.documentElement.classList.contains('app-dark')
+  const css = getComputedStyle(document.documentElement)
+  const v = (n) => css.getPropertyValue(n).trim()
+  return { warna: WARNA[gelap ? 'gelap' : 'terang'], latar: v('--p-content-background'), garis: v('--p-content-border-color'), teks: v('--p-text-muted-color') }
+})
+
+// Omzet tiap hari/bulan dipecah menjadi modal barang, komisi, dan sisanya (laba kotor).
+const deret = computed(() => (d.value ? isiKosong(d.value.dari, d.value.sampai, d.value.grafik.per, d.value.grafik.data) : []))
+const laba = (x) => x.omzet - x.hpp - x.komisi
+const SERI = [
+  { label: 'Laba kotor', f: laba },
+  { label: 'Modal barang', f: (x) => x.hpp },
+  { label: 'Komisi mekanik', f: (x) => x.komisi },
+]
+const tren = computed(() => ({
+  labels: deret.value.map((x) => labelSumbu(x.kunci)),
+  datasets: SERI.map((s, i) => ({
+    label: s.label, data: deret.value.map(s.f), backgroundColor: tampilan.value.warna[i],
+    borderColor: tampilan.value.latar, borderWidth: { top: 2 }, borderRadius: 4, maxBarThickness: 40,
+  })),
+}))
+const opsiTren = computed(() => {
+  const { teks, garis } = tampilan.value
+  return {
+    maintainAspectRatio: false,
+    interaction: { mode: 'index', intersect: false },
+    scales: {
+      x: { stacked: true, grid: { display: false }, ticks: { color: teks, maxRotation: 0, autoSkipPadding: 12 } },
+      y: { stacked: true, grid: { color: garis }, border: { display: false }, ticks: { color: teks, callback: ringkasRp } },
+    },
+    plugins: {
+      legend: { position: 'bottom', labels: { color: teks, boxWidth: 12, boxHeight: 12 } },
+      tooltip: {
+        callbacks: {
+          label: (c) => ` ${c.dataset.label}: ${rp(c.raw)}`,
+          footer: (c) => `Omzet: ${rp(deret.value[c[0].dataIndex].omzet)} (${deret.value[c[0].dataIndex].transaksi} transaksi)`,
+        },
+      },
+    },
+  }
+})
+
+const sumber = computed(() => [
+  { nama: 'Jasa servis', nilai: d.value.ringkas.jasa, warna: 0 },
+  { nama: 'Penjualan sparepart', nilai: d.value.ringkas.sparepart, warna: 1 },
+])
+// warna mengikuti cara bayarnya, bukan urutan nilainya
+const caraBayar = computed(() =>
+  Object.entries(METODE).map(([k, m], warna) => ({ nama: m.label, nilai: d.value.metode.find((x) => x.metode === k)?.total || 0, warna })),
+)
+const maksBeli = computed(() => Math.max(1, ...(d.value?.pembelian.map((x) => x.total) ?? [0])))
+const maksQty = computed(() => Math.max(1, ...(d.value?.sparepart_terlaris.map((x) => x.nilai) ?? [0])))
 const maksKomisi = computed(() => Math.max(1, ...(d.value?.komisi_mekanik.map((x) => x.komisi) ?? [0])))
 const periode = computed(() => (d.value ? (d.value.dari === d.value.sampai ? tgl(d.value.dari) : `${tgl(d.value.dari)} - ${tgl(d.value.sampai)}`) : ''))
 </script>
@@ -69,24 +129,34 @@ const periode = computed(() => (d.value ? (d.value.dari === d.value.sampai ? tgl
     </section>
 
     <section class="panel kotak">
-      <h3>Dari mana omzet berasal</h3>
-      <div class="pecah">
-        <div><small class="muted">Jasa servis</small><strong class="num">{{ rp(d.ringkas.jasa) }}</strong></div>
-        <div><small class="muted">Penjualan sparepart</small><strong class="num">{{ rp(d.ringkas.sparepart) }}</strong></div>
-        <div><small class="muted">Diskon yang diberikan</small><strong class="num">{{ rp(d.ringkas.diskon) }}</strong></div>
-      </div>
+      <h3>Omzet dan laba per {{ d.grafik.per }}</h3>
+      <template v-if="d.grafik.data.length">
+        <Chart type="bar" :data="tren" :options="opsiTren" class="tren" role="img" :aria-label="`Grafik omzet per ${d.grafik.per}, dipecah menjadi laba kotor, modal barang, dan komisi`" />
+        <details>
+          <summary>Lihat angka dalam tabel</summary>
+          <DataTable :value="d.grafik.data" data-key="kunci" size="small" scrollable scroll-height="320px">
+            <Column :header="d.grafik.per === 'hari' ? 'Tanggal' : 'Bulan'"><template #body="{ data }">{{ labelBar(data.kunci) }}</template></Column>
+            <Column header="Transaksi" field="transaksi" />
+            <Column header="Omzet"><template #body="{ data }">{{ rp(data.omzet) }}</template></Column>
+            <Column header="Modal barang"><template #body="{ data }">{{ rp(data.hpp) }}</template></Column>
+            <Column header="Komisi"><template #body="{ data }">{{ rp(data.komisi) }}</template></Column>
+            <Column header="Laba kotor"><template #body="{ data }">{{ laba(data) < 0 ? '-' : '' }}{{ rp(Math.abs(laba(data))) }}</template></Column>
+          </DataTable>
+        </details>
+      </template>
+      <p v-else class="kosong muted">Belum ada transaksi lunas pada periode ini.</p>
     </section>
 
-    <section class="panel kotak">
-      <h3>Omzet per {{ d.grafik.per }}</h3>
-      <ul v-if="d.grafik.data.length" class="bars">
-        <li v-for="x in d.grafik.data" :key="x.kunci">
-          <span class="lbl">{{ labelBar(x.kunci) }}</span>
-          <span class="bar"><i :style="{ width: `${(x.omzet / maks) * 100}%` }" /></span>
-          <strong class="num">{{ rp(x.omzet) }}</strong>
-        </li>
-      </ul>
-      <p v-else class="kosong muted">Belum ada transaksi lunas pada periode ini.</p>
+    <section class="dua">
+      <div class="panel kotak">
+        <h3>Dari mana omzet berasal</h3>
+        <GrafikDonat :data="sumber" :warna="tampilan.warna" :latar="tampilan.latar" label="Grafik porsi omzet jasa dan sparepart" />
+        <p v-if="d.ringkas.diskon" class="muted diskon">Diskon yang diberikan: {{ rp(d.ringkas.diskon) }}</p>
+      </div>
+      <div class="panel kotak">
+        <h3>Cara bayar pelanggan</h3>
+        <GrafikDonat :data="caraBayar" :warna="tampilan.warna" :latar="tampilan.latar" label="Grafik porsi pembayaran tunai, transfer, dan QRIS" />
+      </div>
     </section>
 
     <section class="dua">
@@ -106,7 +176,10 @@ const periode = computed(() => (d.value ? (d.value.dari === d.value.sampai ? tgl
         <h3>Sparepart terlaris</h3>
         <ol v-if="d.sparepart_terlaris.length" class="peringkat">
           <li v-for="s in d.sparepart_terlaris" :key="s.nama">
-            <span class="teks">{{ s.nama }}<small class="muted">Terjual {{ qty(s.qty) }} {{ s.satuan }}</small></span>
+            <span class="teks">
+              {{ s.nama }}<small class="muted">Terjual {{ qty(s.qty) }} {{ s.satuan }}</small>
+              <span class="bar"><i :style="{ width: `${(s.nilai / maksQty) * 100}%` }" /></span>
+            </span>
             <strong class="num">{{ rp(s.nilai) }}</strong>
           </li>
         </ol>
@@ -118,7 +191,10 @@ const periode = computed(() => (d.value ? (d.value.dari === d.value.sampai ? tgl
       <h3>Pembelian dari supplier</h3>
       <ul v-if="d.pembelian.length" class="peringkat polos">
         <li v-for="p in d.pembelian" :key="p.nama">
-          <span class="teks">{{ p.nama }}<small class="muted">{{ p.faktur }} penerimaan</small></span>
+          <span class="teks">
+            {{ p.nama }}<small class="muted">{{ p.faktur }} penerimaan</small>
+            <span class="bar"><i :style="{ width: `${(p.total / maksBeli) * 100}%` }" /></span>
+          </span>
           <strong class="num">{{ rp(p.total) }}</strong>
         </li>
       </ul>
@@ -167,18 +243,22 @@ const periode = computed(() => (d.value ? (d.value.dari === d.value.sampai ? tgl
   margin: 0 0 14px;
   font-size: 1rem;
 }
-.pecah {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 16px;
+.tren {
+  height: 320px;
 }
-.pecah div {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+details {
+  margin-top: 12px;
 }
-.pecah strong {
-  font-size: 1.2rem;
+summary {
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+.diskon {
+  margin: 14px 0 0;
+}
+.teks .bar {
+  display: block;
+  margin-top: 6px;
 }
 .bars,
 .peringkat {

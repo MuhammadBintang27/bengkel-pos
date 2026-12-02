@@ -30,8 +30,10 @@ class LaporanController extends Controller
         // Per hari bila rentang ≤ 31 hari, selain itu per bulan.
         $harian = $dari->diffInDays($sampai) <= 31;
         // Dikelompokkan di PHP (bukan SQL) supaya sama di SQLite dan MySQL.
-        $grafik = $lunas()->get(['lunas_at', 'total'])->groupBy(fn ($x) => $x->lunas_at->format($harian ? 'Y-m-d' : 'Y-m'))->sortKeys()
-            ->map(fn ($g, $k) => ['kunci' => $k, 'omzet' => (int) $g->sum('total')])->values();
+        $grafik = $lunas()->get(['lunas_at', 'total', 'total_hpp', 'total_komisi'])->groupBy(fn ($x) => $x->lunas_at->format($harian ? 'Y-m-d' : 'Y-m'))->sortKeys()
+            ->map(fn ($g, $k) => [
+                'kunci' => $k, 'omzet' => (int) $g->sum('total'), 'hpp' => (int) $g->sum('total_hpp'), 'komisi' => (int) $g->sum('total_komisi'), 'transaksi' => $g->count(),
+            ])->values();
 
         return response()->json(['data' => [
             'dari' => $dari->format('Y-m-d'), 'sampai' => $sampai->format('Y-m-d'),
@@ -41,6 +43,8 @@ class LaporanController extends Controller
                 'laba_kotor' => (int) ($t->omzet - $t->hpp - $t->komisi),
             ],
             'grafik' => ['per' => $harian ? 'hari' : 'bulan', 'data' => $grafik],
+            'metode' => $lunas()->selectRaw('metode_bayar as metode, count(*) as jumlah, sum(total) as total')->groupBy('metode_bayar')->get()
+                ->map(fn ($m) => ['metode' => $m->metode, 'jumlah' => (int) $m->jumlah, 'total' => (int) $m->total])->values(),
             'komisi_mekanik' => DB::table('transaksi_jasas as j')->join('transaksis as t', 't.id', '=', 'j.transaksi_id')->join('transaksi_jasa_mekaniks as jm', 'jm.transaksi_jasa_id', '=', 'j.id')->join('mekaniks as m', 'm.id', '=', 'jm.mekanik_id')
                 ->where('t.cabang_id', Cabang::aktifId())->where('t.status', 'lunas')->whereBetween('t.lunas_at', [$dari, $sampai])
                 ->groupBy('m.id', 'm.nama')->orderByDesc(DB::raw('sum(jm.komisi)'))

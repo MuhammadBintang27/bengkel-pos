@@ -61,7 +61,14 @@ class LaporanTest extends TestCase
             ->assertJsonPath('data.komisi_mekanik.0.nama', 'Budi')->assertJsonPath('data.komisi_mekanik.0.komisi', 20000)
             ->assertJsonPath('data.sparepart_terlaris.0.nama', 'Busi NGK')->assertJsonPath('data.sparepart_terlaris.0.qty', 2)->assertJsonPath('data.sparepart_terlaris.0.nilai', 40000)
             ->assertJsonPath('data.pembelian.0.nama', 'Toko A')->assertJsonPath('data.pembelian.0.total', 300000)
-            ->assertJsonPath('data.grafik.per', 'hari')->assertJsonPath('data.grafik.data.0.omzet', 90000);
+            ->assertJsonPath('data.grafik.per', 'hari')->assertJsonPath('data.grafik.data.0.omzet', 90000)
+            ->tap(function ($res) {
+                // grafik dan donat harus berjumlah sama dengan ringkasan
+                foreach (['omzet', 'hpp', 'komisi'] as $k) {
+                    $this->assertSame($res->json("data.ringkas.$k"), array_sum(array_column($res->json('data.grafik.data'), $k)));
+                }
+                $this->assertSame($res->json('data.ringkas.omzet'), array_sum(array_column($res->json('data.metode'), 'total')));
+            });
     }
 
     public function test_rentang_kosong_dan_validasi_dan_akses(): void
