@@ -49,7 +49,8 @@ function isi(s, v) {
     const { [s.id]: _, ...sisa } = hitung.value
     hitung.value = sisa
   } else {
-    hitung.value = { ...hitung.value, [s.id]: { stok_baru: v, nama: s.nama, stok: Number(s.stok), hpp: s.hpp, satuan: s.satuan_dasar?.nama } }
+    // jam hitung dicatat: penjualan sesudahnya tidak ikut dikoreksi saat disimpan
+    hitung.value = { ...hitung.value, [s.id]: { stok_baru: v, nama: s.nama, stok: Number(s.stok), hpp: s.hpp, satuan: s.satuan_dasar?.nama, dihitung_at: new Date().toISOString() } }
   }
 }
 const samakan = (s) => isi(s, Number(s.stok)) // dihitung dan ternyata sama dengan sistem
@@ -79,7 +80,7 @@ function simpan() {
     rejectProps: { label: 'Batal', severity: 'secondary', outlined: true },
     accept: async () => {
       saving.value = true
-      const items = daftar.value.map((x) => ({ sparepart_id: x.id, stok_baru: x.stok_baru }))
+      const items = daftar.value.map((x) => ({ sparepart_id: x.id, stok_baru: x.stok_baru, dihitung_at: x.dihitung_at }))
       let pesan = ''
       const ok = await run(async () => (pesan = (await post('/stok/opname', { keterangan: keterangan.value, items })).message))
       saving.value = false
@@ -95,7 +96,7 @@ function simpan() {
 </script>
 
 <template>
-  <PageHeader title="Stok Opname" subtitle="Hitung barang di rak, isi hasilnya, lalu simpan sekaligus. Hasil hitungan tersimpan di perangkat ini sampai disimpan." back="/stok" />
+  <PageHeader title="Stok Opname" subtitle="Hitung barang di rak, isi hasilnya, lalu simpan sekaligus. Boleh sambil berjualan: penjualan setelah barang dihitung tetap terhitung." back="/stok" />
 
   <div class="panel">
     <div class="toolbar">

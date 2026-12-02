@@ -7,6 +7,7 @@ use App\Models\Sparepart;
 use App\Models\StokMutasi;
 use App\Services\StokService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class StokController extends Controller
@@ -109,7 +110,10 @@ class StokController extends Controller
     }
 
     /** Koreksi HPP yang salah input (owner). */
-    /** Stok opname: hasil hitung fisik banyak barang sekaligus. Barang yang hasilnya sama dengan stok sistem dilewati. */
+    /**
+     * Stok opname: hasil hitung fisik banyak barang sekaligus. Barang yang hasilnya sama dengan stok sistem dilewati.
+     * Boleh sambil berjualan: barang yang keluar/masuk setelah `dihitung_at` ditambahkan ke hasil hitung, jadi tidak ikut "dikoreksi".
+     */
     public function opname(Request $r, StokService $svc)
     {
         $d = $r->validate([
@@ -117,6 +121,7 @@ class StokController extends Controller
             'items' => ['required', 'array', 'min:1', 'max:2000'],
             'items.*.sparepart_id' => ['required', 'integer', 'distinct', 'exists:spareparts,id'],
             'items.*.stok_baru' => ['required', 'numeric', 'min:0', 'max:9999999'],
+            'items.*.dihitung_at' => ['nullable', 'date', 'before_or_equal:now'],
         ], ['keterangan.required' => 'Tulis keterangan opname (mis. opname akhir bulan).', 'items.required' => 'Belum ada barang yang dihitung.']);
 
         // semua atau tidak sama sekali: opname yang setengah tersimpan lebih membingungkan daripada gagal
@@ -125,11 +130,16 @@ class StokController extends Controller
             $nilai = 0;
             foreach ($d['items'] as $item) {
                 $sp = Sparepart::findOrFail($item['sparepart_id']);
-                $selisih = round((float) $item['stok_baru'] - (float) $sp->stok, 2);
+                // pergerakan setelah barang dihitung (terjual, diterima, diretur) tetap berlaku
+                $sesudah = isset($item['dihitung_at'])
+                    ? (float) StokMutasi::where('sparepart_id', $sp->id)->where('created_at', '>', Carbon::parse($item['dihitung_at'])->setTimezone(config('app.timezone')))->sum('qty')
+                    : 0;
+                $target = round((float) $item['stok_baru'] + $sesudah, 2);
+                $selisih = round($target - (float) $sp->stok, 2);
                 if ($selisih == 0) {
                     continue;
                 }
-                $svc->sesuaikan($sp->id, (float) $item['stok_baru'], $r->user(), "Stok opname: {$d['keterangan']}");
+                $svc->sesuaikan($sp->id, $target, $r->user(), "Stok opname: {$d['keterangan']}");
                 $diubah++;
                 $nilai += (int) round($selisih * $sp->hpp);
             }

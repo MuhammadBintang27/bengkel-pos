@@ -39,6 +39,27 @@ class StokOpnameTest extends TestCase
         $this->assertSame(0, StokMutasi::where('sparepart_id', $b->id)->count());
     }
 
+    public function test_boleh_sambil_berjualan(): void
+    {
+        $a = $this->barang('A', 10, 1000);
+        $b = $this->barang('B', 10, 1000);
+        $owner = User::create(['nama' => 'Owner', 'username' => 'owner', 'password' => 'rahasia1', 'role' => 'owner']);
+        $jam = now()->toIso8601String();
+
+        // dihitung: A ada 10 (sesuai), B ada 9 (hilang 1); lalu masing-masing terjual 2 sebelum disimpan
+        $this->travel(5)->minutes();
+        foreach ([$a, $b] as $x) {
+            app(\App\Services\StokService::class)->ubah($x->id, -2, 'keluar', $owner);
+        }
+        $this->login($owner)->postJson('/api/stok/opname', ['keterangan' => 'Opname sambil buka', 'items' => [
+            ['sparepart_id' => $a->id, 'stok_baru' => 10, 'dihitung_at' => $jam],
+            ['sparepart_id' => $b->id, 'stok_baru' => 9, 'dihitung_at' => $jam],
+        ]])->assertOk()->assertJsonPath('data.diubah', 1);
+
+        $this->assertEquals(8, $a->fresh()->stok); // penjualan tidak ikut "dikoreksi"
+        $this->assertEquals(7, $b->fresh()->stok); // hanya selisih hitung yang disesuaikan
+    }
+
     public function test_hanya_owner(): void
     {
         $a = $this->barang('A', 10, 1000);
