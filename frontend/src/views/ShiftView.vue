@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useConfirm } from 'primevue/useconfirm'
+import { useShiftStore } from '@/stores/shift'
 import { useRouter } from 'vue-router'
 import { errMsg, get, post } from '@/api/http'
 import PageHeader from '@/components/PageHeader.vue'
@@ -12,6 +13,7 @@ import { rp, selisih, tglJam, uang } from '@/utils/format'
 const auth = useAuthStore()
 const confirm = useConfirm()
 const run = useRun()
+const shift = useShiftStore()
 const router = useRouter()
 const d = ref(null)
 const error = ref('')
@@ -40,7 +42,7 @@ async function kirim(url, body, sukses) {
     modal.value = fisik.value = null
     catatan.value = ''
   }
-  await load() // gagal pun dimuat ulang: shift mungkin sudah dibuka atau ditutup orang lain
+  await Promise.all([load(), shift.muat()]) // gagal pun dimuat ulang: shift mungkin sudah dibuka atau ditutup orang lain
   saving.value = false
   return ok
 }

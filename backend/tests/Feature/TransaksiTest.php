@@ -382,9 +382,9 @@ class TransaksiTest extends TestCase
         $this->jasa($b);
         $this->postJson("/api/transaksi/$b/bayar", ['metode_bayar' => 'qris', 'dibayar' => 50000]);
 
-        $this->getJson('/api/transaksi')->assertJsonPath('total', 2);
-        $this->getJson('/api/transaksi?status=terbuka')->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $a);
-        $this->getJson('/api/transaksi?status=lunas')->assertJsonPath('total', 1);
+        $this->getJson('/api/transaksi')->assertJsonPath('total', 2)->assertJsonPath('nilai', 50000);
+        $this->getJson('/api/transaksi?status=terbuka')->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $a)->assertJsonPath('nilai', 0);
+        $this->getJson('/api/transaksi?status=lunas')->assertJsonPath('total', 1)->assertJsonPath('nilai', 50000);
         $this->getJson('/api/transaksi?q=b 1234')->assertJsonPath('total', 2);
         $this->getJson('/api/transaksi?q=hendra')->assertJsonPath('total', 2);
         $this->getJson('/api/transaksi?q=zzz')->assertJsonPath('total', 0);

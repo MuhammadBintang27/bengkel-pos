@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
 import BayarDialog from '@/components/BayarDialog.vue'
+import BannerShift from '@/components/BannerShift.vue'
 import BIcon from '@/components/BIcon.vue'
 import EditBarisDialog from '@/components/kasir/EditBarisDialog.vue'
 import KasirGrid from '@/components/kasir/KasirGrid.vue'
@@ -115,6 +116,8 @@ function buka(id) {
       <Button label="Papan Servis" icon="pi pi-th-large" severity="secondary" outlined @click="router.push('/servis')" />
     </PageHeader>
 
+    <BannerShift />
+
     <div class="body">
       <KasirGrid ref="grid" @pilih="pilih" />
       <KasirKeranjang v-if="!mobile" @bayar="bayar" @edit="edit" @kosongkan="kosongkan" @buka="buka" @buang="buang" @pesan="pesan" />
@@ -133,7 +136,7 @@ function buka(id) {
 
     <SatuanDialog v-model:visible="dlg.satuan" :sparepart="pilihan" @tambah="tambah" />
     <EditBarisDialog v-model:visible="dlg.edit" :baris="barisEdit" @simpan="simpanEdit" @hapus="store.hapus" />
-    <BayarDialog v-model:visible="dlg.bayar" :total="store.total" :kirim="kirimBayar" @paid="sudahBayar" @gagal="gagalBayar" />
+    <BayarDialog v-model:visible="dlg.bayar" :total="store.total" :kirim="kirimBayar" @paid="sudahBayar" @gagal="gagalBayar" @baru="grid?.fokus()" />
   </div>
 </template>
 

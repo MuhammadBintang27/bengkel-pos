@@ -40,9 +40,11 @@ class TransaksiController extends Controller
                 ->orWhereHas('kendaraan', fn ($x) => $x->where('plat', 'like', $plat)));
         }
 
+        // nilai seluruh hasil filter (bukan hanya halaman ini), tanpa transaksi batal
+        $nilai = (int) (clone $q)->where('status', '!=', 'batal')->sum('total');
         $q->orderByDesc('id');
 
-        return response()->json($q->paginate(min(max((int) $r->query('per_page', 15), 1), 100)));
+        return response()->json(['nilai' => $nilai] + $q->paginate(min(max((int) $r->query('per_page', 15), 1), 100))->toArray());
     }
 
     public function show(Request $r, int $id)

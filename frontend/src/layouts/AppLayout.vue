@@ -1,4 +1,5 @@
 <script setup>
+import { useShiftStore } from '@/stores/shift'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useConfirm } from 'primevue/useconfirm'
@@ -86,6 +87,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const confirm = useConfirm()
 const mobile = useMobile()
+const shift = useShiftStore()
 
 const collapsed = ref(false)
 const drawer = ref(false)
@@ -166,12 +168,16 @@ function askLogout() {
 
 const setOnline = () => (online.value = navigator.onLine)
 watch(() => route.path, () => (drawer.value = false))
+const segarkanShift = () => document.visibilityState === 'visible' && shift.muat()
 onMounted(() => {
   muatCabang()
+  shift.muat()
+  document.addEventListener('visibilitychange', segarkanShift)
   window.addEventListener('online', setOnline)
   window.addEventListener('offline', setOnline)
 })
 onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', segarkanShift)
   window.removeEventListener('online', setOnline)
   window.removeEventListener('offline', setOnline)
 })
@@ -232,6 +238,9 @@ onBeforeUnmount(() => {
         <span class="page-title">{{ route.meta.title }}</span>
         <Select v-if="auth.role === 'pusat' && daftarCabang.length" :model-value="pilihan" :options="daftarCabang" option-label="nama" option-value="id" aria-label="Cabang yang dilihat" @update:model-value="gantiCabang" />
         <Tag v-else-if="auth.cabang.jumlah > 1" :value="auth.cabang.aktif?.nama" icon="pi pi-map-marker" severity="secondary" />
+        <RouterLink v-if="shift.dipakai && shift.loaded" to="/shift" class="shift-chip" :title="shift.aktif ? 'Shift sedang berjalan' : 'Shift belum dibuka: transaksi belum bisa dilakukan'">
+          <Tag :value="shift.aktif ? 'Shift buka' : 'Belum buka shift'" :icon="shift.aktif ? 'pi pi-lock-open' : 'pi pi-lock'" :severity="shift.aktif ? 'success' : 'warn'" />
+        </RouterLink>
 
         <button type="button" class="user" aria-haspopup="true" @click="userMenu.toggle($event)">
           <Avatar :label="(auth.user?.nama || '?')[0].toUpperCase()" shape="circle" class="avatar" />
@@ -452,6 +461,9 @@ onBeforeUnmount(() => {
   padding: 0 16px;
   background: color-mix(in srgb, var(--p-primary-color) 9%, var(--p-content-background));
   border-bottom: 1px solid var(--p-content-border-color);
+}
+.shift-chip {
+  flex: none;
 }
 .page-title {
   font-weight: 600;

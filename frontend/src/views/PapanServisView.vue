@@ -7,12 +7,16 @@ import { errMsg, fieldErrors, get, post } from '@/api/http'
 import BIcon from '@/components/BIcon.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import PlatInput from '@/components/PlatInput.vue'
+import TambahCepatDialog from '@/components/TambahCepatDialog.vue'
+import BannerShift from '@/components/BannerShift.vue'
+import { useShiftStore } from '@/stores/shift'
 import { rp, tglJam } from '@/utils/format'
-import { kata, Kata } from '@/composables/useIstilah'
+import { contohTipe, kata, Kata, merk as MERK } from '@/composables/useIstilah'
 
 const router = useRouter()
 const toast = useToast()
 const confirm = useConfirm()
+const shift = useShiftStore()
 
 const data = ref(null)
 const error = ref('')
@@ -21,7 +25,13 @@ const baru = ref(null) // kartu yang baru masuk, disorot sebentar
 const sibuk = ref(null) // id kartu yang sedang diubah statusnya
 const sekarang = ref(Date.now())
 
-const form = ref({ plat: '', keluhan: '' })
+const KOSONG = { plat: '', keluhan: '', km: null, merk: '', tipe: '', pemilik_nama: '', pemilik_telepon: '' }
+const form = ref({ ...KOSONG })
+const lengkap = ref(false) // tampilkan isian KM, tipe, dan pemilik
+const dikenal = ref(null) // motor yang dipilih dari saran: datanya sudah ada, tidak diisi ulang
+const cari = ref('')
+const dlgJasa = ref(false)
+const kartuJasa = ref(null)
 const masukBusy = ref(false)
 const platInput = ref()
 
@@ -36,6 +46,13 @@ const LANJUT = { antri: { ke: 'dikerjakan', label: 'Mulai', ikon: 'pi pi-play' }
 const norm = (s) => String(s || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase()
 const terbuka = computed(() => (data.value ? [...data.value.antri, ...data.value.dikerjakan, ...data.value.selesai] : []))
 const kosong = computed(() => data.value && !terbuka.value.length && !data.value.lunas.length)
+const cocok = (c, q) =>
+  [c.plat, c.motor, c.pemilik, c.keluhan, c.nomor, ...c.mekanik].some((x) => String(x || '').toUpperCase().includes(q)) || (norm(q) && norm(c.plat).includes(norm(q)))
+// Kartu yang tampil di tiap kolom: semua, atau yang cocok dengan kotak cari.
+const tampil = computed(() => {
+  const q = cari.value.trim().toUpperCase()
+  return Object.fromEntries(KOLOM.map((k) => [k.k, (data.value?.[k.k] || []).filter((c) => !q || cocok(c, q))]))
+})
 const total = computed(() => ({ motor: terbuka.value.length, omzet: (data.value?.lunas || []).reduce((s, c) => s + c.total, 0) }))
 
 async function muat(diam = false) {
@@ -65,6 +82,9 @@ onBeforeUnmount(() => {
 
 // ---------------------------------------------------------------- motor masuk
 async function masuk(paksa = false) {
+  if (!shift.bisa) {
+    return toast.add({ severity: 'warn', summary: 'Buka shift dulu', detail: 'Isi modal awal di kotak oranye di atas, lalu catat lagi.', life: 4500 })
+  }
   if (norm(form.value.plat).length < 3) {
     return toast.add({ severity: 'warn', summary: 'Isi plat nomor dulu', detail: `Cukup ketik plat ${kata.value} yang masuk.`, life: 3500 })
   }
@@ -83,9 +103,15 @@ async function masuk(paksa = false) {
 
   masukBusy.value = true
   try {
-    const res = await post('/transaksi', { jenis: 'servis', plat: form.value.plat, keluhan: form.value.keluhan || null })
+    const f = form.value
+    const body = { jenis: 'servis', plat: f.plat, keluhan: f.keluhan || null, km: f.km }
+    // data motor yang sudah dikenal tidak ditimpa; yang baru didaftarkan bersama pemiliknya
+    if (!dikenal.value) Object.assign(body, { merk: f.merk || null, tipe: f.tipe || null, pemilik_nama: f.pemilik_nama || null, pemilik_telepon: f.pemilik_telepon || null })
+    const res = await post('/transaksi', body)
     toast.add({ severity: 'success', summary: `${res.data.kendaraan.plat} masuk antrian`, detail: res.data.nomor, life: 3500 })
-    form.value = { plat: '', keluhan: '' }
+    form.value = { ...KOSONG }
+    dikenal.value = null
+    lengkap.value = false
     baru.value = res.data.id
     setTimeout(() => (baru.value = null), 5000)
     await muat(true)
@@ -122,6 +148,10 @@ const tingkat = (c) => {
   const jam = (sekarang.value - new Date(c.masuk_at).getTime()) / 3600000
   return jam >= 6 ? 'telat' : jam >= 3 ? 'agak' : ''
 }
+function tambahKe(c) {
+  kartuJasa.value = c
+  dlgJasa.value = true
+}
 const jam = (d) => new Date(d).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
 </script>
 
@@ -131,8 +161,9 @@ const jam = (d) => new Date(d).toLocaleTimeString('id-ID', { hour: '2-digit', mi
       <BIcon name="jual" :size="18" />
       <span>Kasir Sparepart</span>
     </Button>
-    <Button label="Form lengkap" icon="pi pi-file-edit" severity="secondary" text @click="router.push('/transaksi/servis/baru')" />
   </PageHeader>
+
+  <BannerShift />
 
   <!-- motor masuk -->
   <form class="panel masuk" @submit.prevent="masuk()">
@@ -140,15 +171,46 @@ const jam = (d) => new Date(d).toLocaleTimeString('id-ID', { hour: '2-digit', mi
     <div class="masuk-form">
       <div class="f-plat">
         <label for="plat-masuk">{{ Kata }} masuk</label>
-        <PlatInput ref="platInput" v-model:plat="form.plat" input-id="plat-masuk" size="large" autofocus :placeholder="`Ketik plat ${kata}, lalu Enter`" @enter="masuk()" />
+        <PlatInput ref="platInput" v-model:plat="form.plat" input-id="plat-masuk" size="large" autofocus :placeholder="`Ketik plat ${kata}, lalu Enter`" @pilih="dikenal = $event" @enter="masuk()" />
       </div>
       <div class="f-keluhan">
         <label for="keluhan-masuk">Keluhan <span class="muted">(boleh dikosongkan)</span></label>
         <InputText id="keluhan-masuk" v-model="form.keluhan" size="large" fluid maxlength="500" placeholder="Mis. ganti oli, rem bunyi" autocomplete="off" />
       </div>
-      <Button type="submit" label="Catat" icon="pi pi-plus" size="large" :loading="masukBusy" class="f-btn" />
+      <Button type="submit" label="Catat" icon="pi pi-plus" size="large" :loading="masukBusy" :disabled="!shift.bisa" class="f-btn" />
     </div>
-    <p class="masuk-hint muted">Cukup plat saja. Nama pemilik dan tipe {{ kata }} bisa dilengkapi nanti.</p>
+    <p class="masuk-hint muted">
+      Cukup plat saja. Nama pemilik dan tipe {{ kata }} bisa dilengkapi nanti.
+      <Button :label="lengkap ? 'Sembunyikan data lengkap' : 'Isi data lengkap'" :icon="lengkap ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" text size="small" type="button" @click="lengkap = !lengkap" />
+    </p>
+    <div v-if="lengkap" class="masuk-lengkap">
+      <div class="field">
+        <label for="km-masuk">Kilometer saat ini</label>
+        <InputNumber v-model="form.km" input-id="km-masuk" suffix=" km" :min="0" :max-fraction-digits="0" fluid placeholder="12.500" locale="id-ID" @input="form.km = $event.value" />
+      </div>
+      <template v-if="!dikenal">
+        <div class="field">
+          <label for="merk-masuk">Merk</label>
+          <InputText id="merk-masuk" v-model="form.merk" fluid list="merk-list" autocomplete="off" />
+          <datalist id="merk-list"><option v-for="m in MERK" :key="m" :value="m" /></datalist>
+        </div>
+        <div class="field">
+          <label for="tipe-masuk">Tipe</label>
+          <InputText id="tipe-masuk" v-model="form.tipe" fluid :placeholder="contohTipe" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="pn-masuk">Nama pemilik</label>
+          <InputText id="pn-masuk" v-model="form.pemilik_nama" fluid autocomplete="off" />
+        </div>
+        <div class="field">
+          <label for="pt-masuk">Telepon / WhatsApp</label>
+          <InputText id="pt-masuk" v-model="form.pemilik_telepon" fluid inputmode="tel" autocomplete="off" />
+        </div>
+      </template>
+      <p v-else class="muted dikenal">
+        <i class="pi pi-check-circle" /> {{ [dikenal.merk, dikenal.tipe].filter(Boolean).join(' ') || `Data ${kata} belum lengkap` }} · {{ dikenal.pemilik || 'pemilik belum diisi' }}. Datanya sudah ada, bisa dilengkapi dari halaman transaksi.
+      </p>
+    </div>
   </form>
 
   <Message v-if="error" severity="error" :closable="false" class="mb-4">
@@ -156,6 +218,10 @@ const jam = (d) => new Date(d).toLocaleTimeString('id-ID', { hour: '2-digit', mi
   </Message>
 
   <div class="bar-info">
+    <IconField class="cari-papan">
+      <InputIcon class="pi pi-search" />
+      <InputText v-model="cari" :placeholder="`Cari plat, pemilik, atau mekanik...`" fluid aria-label="Cari di papan" />
+    </IconField>
     <span v-if="data"><strong>{{ total.motor }}</strong> {{ kata }} di bengkel<template v-if="data.lunas.length"> · <strong>{{ rp(total.omzet) }}</strong> dari {{ data.lunas.length }} servis lunas hari ini</template></span>
     <span class="muted segar">
       <template v-if="diperbarui">Diperbarui {{ jam(diperbarui) }}</template>
@@ -179,12 +245,12 @@ const jam = (d) => new Date(d).toLocaleTimeString('id-ID', { hour: '2-digit', mi
           <strong>{{ kol.judul }}</strong>
           <small class="muted">{{ kol.hint }}</small>
         </div>
-        <span class="jml">{{ data[kol.k].length }}</span>
+        <span class="jml">{{ cari ? `${tampil[kol.k].length}/${data[kol.k].length}` : data[kol.k].length }}</span>
       </header>
 
       <div class="k-isi">
         <article
-          v-for="c in data[kol.k]"
+          v-for="c in tampil[kol.k]"
           :key="c.id"
           class="kartu"
           :class="[kol.k, { baru: baru === c.id }]"
@@ -210,15 +276,18 @@ const jam = (d) => new Date(d).toLocaleTimeString('id-ID', { hour: '2-digit', mi
 
           <div v-if="kol.k !== 'lunas'" class="aksi" @click.stop>
             <Button v-if="LANJUT[c.status]" :label="LANJUT[c.status].label" :icon="LANJUT[c.status].ikon" size="small" severity="secondary" outlined :loading="sibuk === c.id" @click="lanjut(c)" />
+            <Button v-if="c.jumlah_item" icon="pi pi-plus" size="small" severity="secondary" outlined class="tambah-kartu" aria-label="Tambah jasa atau barang" title="Tambah jasa atau barang" @click="tambahKe(c)" />
             <Button v-if="c.jumlah_item" label="Bayar" icon="pi pi-wallet" size="small" :severity="c.status === 'selesai' ? undefined : 'secondary'" :outlined="c.status !== 'selesai'" @click="router.push(`/transaksi/${c.id}?bayar=1`)" />
-            <Button v-else label="Isi jasa" icon="pi pi-pencil" size="small" severity="secondary" outlined @click="router.push(`/transaksi/${c.id}`)" />
+            <Button v-else label="Isi jasa/barang" icon="pi pi-pencil" size="small" severity="secondary" outlined @click="tambahKe(c)" />
           </div>
         </article>
 
-        <p v-if="!data[kol.k].length" class="k-kosong muted">Tidak ada {{ kata }}</p>
+        <p v-if="!tampil[kol.k].length" class="k-kosong muted">{{ cari ? 'Tidak ada yang cocok' : `Tidak ada ${kata}` }}</p>
       </div>
     </section>
   </div>
+
+  <TambahCepatDialog v-model:visible="dlgJasa" :kartu="kartuJasa" @selesai="muat(true)" />
 </template>
 
 <style scoped>
@@ -260,6 +329,30 @@ const jam = (d) => new Date(d).toLocaleTimeString('id-ID', { hour: '2-digit', mi
   grid-column: 2;
   margin: 4px 0 0;
   font-size: 0.88rem;
+}
+.masuk-lengkap {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+.masuk-lengkap label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.dikenal {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.tambah-kartu {
+  flex: none;
+}
+.cari-papan {
+  flex: 1 1 260px;
+  max-width: 24rem;
 }
 .bar-info {
   display: flex;

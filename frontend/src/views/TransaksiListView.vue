@@ -12,6 +12,17 @@ import { kata, Kata } from '@/composables/useIstilah'
 const router = useRouter()
 const list = usePagedList('/transaksi', { status: '', jenis: '', dari: '', sampai: '' })
 const tanggal = ref(null) // [dari, sampai] dari DatePicker
+const CEPAT = [
+  { l: 'Semua tanggal', v: 'semua', r: () => null },
+  { l: 'Hari ini', v: 'hari', r: () => [new Date(), new Date()] },
+  { l: 'Kemarin', v: 'kemarin', r: () => [new Date(Date.now() - 864e5), new Date(Date.now() - 864e5)] },
+  { l: '7 hari', v: '7', r: () => [new Date(Date.now() - 6 * 864e5), new Date()] },
+]
+const cepat = ref('semua') // null saat tanggal dipilih sendiri
+watch(cepat, (v) => {
+  const p = CEPAT.find((x) => x.v === v)
+  if (p) tanggal.value = p.r()
+})
 
 const STATUS = [
   { l: 'Semua', v: 'semua' },
@@ -60,8 +71,13 @@ const filter = computed(() => list.state.q || list.state.jenis || list.state.dar
           <InputText v-model="list.state.q" placeholder="Cari nomor, plat, atau nama pelanggan..." fluid aria-label="Cari transaksi" @input="list.search" />
         </IconField>
         <Select v-model="list.state.jenis" :options="JENIS" option-label="l" option-value="v" placeholder="Semua jenis" show-clear class="filter" aria-label="Jenis" />
-        <DatePicker v-model="tanggal" selection-mode="range" date-format="dd/mm/yy" placeholder="Semua tanggal" show-icon show-button-bar :manual-input="false" class="filter" aria-label="Rentang tanggal" />
-        <span class="muted total">{{ list.total.value }} transaksi</span>
+        <DatePicker v-model="tanggal" selection-mode="range" date-format="dd/mm/yy" placeholder="Pilih tanggal sendiri" show-icon show-button-bar :manual-input="false" class="filter" aria-label="Rentang tanggal" @update:model-value="cepat = null" />
+      </div>
+      <div class="row2">
+        <SelectButton v-model="cepat" :options="CEPAT" option-label="l" option-value="v" :allow-empty="true" aria-label="Tanggal cepat" />
+        <span class="muted total">
+          {{ list.total.value }} transaksi<template v-if="list.last.value?.nilai"> · bernilai <strong>{{ rp(list.last.value.nilai) }}</strong> (tanpa yang batal)</template>
+        </span>
       </div>
     </div>
 
@@ -120,6 +136,10 @@ const filter = computed(() => list.state.q || list.state.jenis || list.state.dar
         <template #body="{ data }"><span class="muted">{{ data.user?.nama }}</span></template>
       </Column>
 
+      <Column style="width: 2.5rem" body-class="kanan">
+        <template #body><i class="pi pi-angle-right muted" aria-hidden="true" /></template>
+      </Column>
+
       <template #empty>
         <div v-if="!list.loading.value && !list.error.value" class="kosong">
           <BIcon name="nota" :size="40" />
@@ -133,6 +153,9 @@ const filter = computed(() => list.state.q || list.state.jenis || list.state.dar
 </template>
 
 <style scoped>
+:deep(.p-datatable-tbody > tr) {
+  cursor: pointer;
+}
 .toolbar {
   display: flex;
   flex-direction: column;

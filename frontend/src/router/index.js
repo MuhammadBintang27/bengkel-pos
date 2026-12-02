@@ -1,6 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { Kata } from '@/composables/useIstilah'
 
 const OK = ['owner', 'kasir'] // owner selalu lolos; daftar ini untuk peran lain
 
@@ -16,7 +15,7 @@ const routes = [
   { path: '/shift/riwayat', component: () => import('@/views/RiwayatShiftView.vue'), meta: { roles: OK, title: 'Riwayat Shift' } },
   { path: '/shift', component: () => import('@/views/ShiftView.vue'), meta: { roles: OK, title: 'Shift Kasir' } },
   { path: '/transaksi', component: () => import('@/views/TransaksiListView.vue'), meta: { roles: OK, title: 'Daftar Transaksi' } },
-  { path: '/transaksi/servis/baru', component: () => import('@/views/ServisBaruView.vue'), meta: { roles: OK, get title() { return `${Kata.value} Masuk` } } },
+  { path: '/transaksi/servis/baru', redirect: '/servis' }, // form lengkap sudah menjadi bagian Papan Servis
   { path: '/transaksi/penjualan/baru', redirect: '/kasir' },
   { path: '/transaksi/:id(\\d+)', component: () => import('@/views/TransaksiDetailView.vue'), meta: { roles: OK, title: 'Detail Transaksi' } },
 

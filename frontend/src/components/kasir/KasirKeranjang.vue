@@ -1,10 +1,12 @@
 <script setup>
+import { useShiftStore } from '@/stores/shift'
 import { computed, ref } from 'vue'
 import { useKasirStore } from '@/stores/kasir'
 import { qty as fmtQty, rp } from '@/utils/format'
 
 // Keranjang lokal: semua perubahan instan (tanpa ke server). Pesan stok kurang dikembalikan lewat event `pesan`.
 const emit = defineEmits(['bayar', 'edit', 'kosongkan', 'buka', 'buang', 'pesan'])
+const shift = useShiftStore()
 const store = useKasirStore()
 
 const menu = ref()
@@ -70,7 +72,8 @@ function ubah(b, delta) {
         <span>Total</span>
         <strong class="num">{{ rp(store.total) }}</strong>
       </div>
-      <Button label="Bayar" icon="pi pi-wallet" size="large" fluid :disabled="!store.jumlahItem" @click="emit('bayar')" />
+      <Button label="Bayar" icon="pi pi-wallet" size="large" fluid :disabled="!store.jumlahItem || !shift.bisa" @click="emit('bayar')" />
+      <small v-if="!shift.bisa" class="muted">Buka shift dulu untuk bisa membayar.</small>
     </footer>
   </section>
 </template>

@@ -28,6 +28,7 @@ http.interceptors.response.use(
       await csrf()
       return http(config)
     }
+    if (response?.status === 422 && response.data?.errors?.shift) window.dispatchEvent(new Event('shift:perlu-muat'))
     if (response?.status === 401 && !config.url.endsWith('/login')) {
       window.dispatchEvent(new Event('auth:expired'))
     }

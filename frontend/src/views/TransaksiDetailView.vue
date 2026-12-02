@@ -1,16 +1,19 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useConfirm } from 'primevue/useconfirm'
 import { useToast } from 'primevue/usetoast'
+import { useShiftStore } from '@/stores/shift'
+import BannerShift from '@/components/BannerShift.vue'
 import { del, errMsg, fieldErrors, get, post, put } from '@/api/http'
 import BatalDialog from '@/components/BatalDialog.vue'
 import BayarDialog from '@/components/BayarDialog.vue'
 import BIcon from '@/components/BIcon.vue'
 import KasirGrid from '@/components/kasir/KasirGrid.vue'
 import LengkapiMotorDialog from '@/components/LengkapiMotorDialog.vue'
-import CabangLain from '@/components/CabangLain.vue'
+import TambahCari from '@/components/TambahCari.vue'
 import PilihMekanik from '@/components/PilihMekanik.vue'
-import { bagiRata, porsiSah, ringkasPorsi } from '@/utils/porsi'
+import { porsiSah, ringkasPorsi } from '@/utils/porsi'
 import SatuanDialog from '@/components/kasir/SatuanDialog.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import StatusTag from '@/components/StatusTag.vue'
@@ -21,6 +24,8 @@ import { kata } from '@/composables/useIstilah'
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
+const confirm = useConfirm()
+const shift = useShiftStore()
 const auth = useAuthStore()
 
 const id = computed(() => route.params.id)
@@ -103,38 +108,8 @@ const rincianKomisi = (j) =>
   j.mekaniks.length > 1
     ? `${rp(j.komisi)}: ` + j.mekaniks.map((x) => `${x.mekanik?.nama} ${rp(x.komisi)}`).join(', ')
     : `${rp(j.komisi)} (${fmtQty(j.mekaniks[0]?.komisi_persen)}%)`
-const jasaInput = ref('')
-const jasaHasil = ref([])
-const jasaForm = ref({ jasa_id: null, harga: null, diskon: 0, mekaniks: [] })
-const jasaNama = computed(() => (typeof jasaInput.value === 'string' ? jasaInput.value.trim() : jasaInput.value?.nama || ''))
-const jasaBisa = computed(() => jasaNama.value && jasaForm.value.harga != null && porsiSah(jasaForm.value.mekaniks))
-
-async function cariJasa(e) {
-  try {
-    jasaHasil.value = (await get('/cari/jasa', { q: e.query })).data
-  } catch {
-    jasaHasil.value = []
-  }
-}
-function pilihJasa(e) {
-  jasaForm.value.jasa_id = e.value.id
-  jasaForm.value.harga = e.value.harga_standar
-}
-watch(jasaInput, (v) => {
-  if (typeof v === 'string') jasaForm.value.jasa_id = null // diketik bebas: bukan dari daftar
-})
-watch(mekaniks, (m) => {
-  if (!jasaForm.value.mekaniks.length && m.length === 1) jasaForm.value.mekaniks = bagiRata([m[0].id])
-})
-
-async function tambahJasa() {
-  const f = jasaForm.value
-  const ok = await kirim(() => post(`/transaksi/${id.value}/jasa`, { jasa_id: f.jasa_id, nama: jasaNama.value, harga: f.harga, diskon: f.diskon || 0, mekaniks: f.mekaniks }), 'Jasa ditambahkan')
-  if (ok) {
-    jasaInput.value = ''
-    Object.assign(f, { jasa_id: null, harga: null, diskon: 0 }) // mekanik tetap: biasanya satu mekanik mengerjakan beberapa jasa
-  }
-}
+/** Tambah jasa ke transaksi; true bila berhasil. */
+const tambahJasa = (d) => kirim(() => post(`/transaksi/${id.value}/jasa`, { jasa_id: d.jasa_id, nama: d.nama, harga: d.harga, diskon: 0, mekaniks: d.mekaniks }), 'Jasa ditambahkan')
 
 const asli = (list, row) => orig?.[list]?.find((x) => x.id === row.id)
 function simpanJasa(row) {
@@ -144,49 +119,24 @@ function simpanJasa(row) {
   if (a && a.harga === row.harga && a.diskon === row.diskon && JSON.stringify(ringkasPorsi(a.mekaniks)) === JSON.stringify(mekaniks)) return
   kirim(() => put(`/transaksi/${id.value}/jasa/${row.id}`, { harga: row.harga ?? 0, diskon: row.diskon ?? 0, mekaniks }))
 }
-const hapusJasa = (row) => kirim(() => del(`/transaksi/${id.value}/jasa/${row.id}`), 'Jasa dihapus')
+/** Hapus baris hanya setelah dikonfirmasi: sekali terhapus tidak bisa dikembalikan. */
+function tanyaHapus(pesan, fn) {
+  confirm.require({
+    header: 'Hapus baris ini?',
+    message: pesan,
+    icon: 'pi pi-trash',
+    acceptProps: { label: 'Hapus', severity: 'danger' },
+    rejectProps: { label: 'Batal', severity: 'secondary', outlined: true },
+    accept: fn,
+  })
+}
+const hapusJasa = (row) => tanyaHapus(`${row.nama} akan dihapus dari transaksi ini.`, () => kirim(() => del(`/transaksi/${id.value}/jasa/${row.id}`), 'Jasa dihapus'))
 // mekanik yang sudah nonaktif tetap tampil di baris yang pernah dikerjakannya
 const opsiMekanik = (row) => [...mekaniks.value, ...row.mekaniks.map((x) => x.mekanik).filter((m) => m && !mekaniks.value.some((a) => a.id === m.id))]
 
 // ---------------------------------------------------------------- sparepart
-const spInput = ref('')
-const spAuto = ref()
-const spHasil = ref([])
-const spForm = ref({ satuan_id: null, qty: 1, diskon: 0 })
-const spPilih = computed(() => (typeof spInput.value === 'object' ? spInput.value : null))
-const satuanPilih = computed(() => spPilih.value?.satuans.find((s) => s.satuan_id === spForm.value.satuan_id))
-const hargaBaris = computed(() => (satuanPilih.value ? Math.round((spForm.value.qty || 0) * satuanPilih.value.harga_jual) : 0))
-
-const cariSp = async (q) => (await get('/cari/sparepart', { q })).data
-async function carikan(e) {
-  try {
-    spHasil.value = await cariSp(e.query)
-  } catch {
-    spHasil.value = []
-  }
-}
-function pilihSp(e) {
-  const sp = e.value
-  if (!sp.satuans.length) return (spInput.value = '') // belum dijual di cabang ini
-  spForm.value = { satuan_id: sp.satuans.find((s) => s.satuan_id === sp.satuan_dasar_id)?.satuan_id ?? sp.satuans[0]?.satuan_id, qty: 1, diskon: 0 }
-  // Satu satuan saja: langsung masuk 1 buah (jumlah dan diskon bisa diubah di tabel). Beberapa satuan: pilih satuan dulu.
-  if (sp.satuans.length === 1) tambahSp(sp, spForm.value)
-}
-const stokHabis = (s) => Number(s.stok) <= 0
-const stokTipis = (s) => !stokHabis(s) && s.stok_min > 0 && Number(s.stok) <= s.stok_min
-const hargaDasar = (s) => (s.satuans.find((x) => x.satuan_id === s.satuan_dasar_id) || s.satuans[0])?.harga_jual
-
-async function tambahSp(sp = spPilih.value, f = spForm.value, fokus = true) {
-  const ok = await kirim(() => post(`/transaksi/${id.value}/sparepart`, { sparepart_id: sp.id, satuan_id: f.satuan_id, qty: f.qty, diskon: f.diskon || 0 }), `${sp.nama} ditambahkan`)
-  if (ok) {
-    spInput.value = ''
-    spHasil.value = []
-    spAuto.value?.hide()
-    spForm.value = { satuan_id: null, qty: 1, diskon: 0 }
-    if (fokus) document.getElementById('cari-sp')?.focus()
-  }
-  return ok
-}
+/** Tambah barang ke transaksi; true bila berhasil. */
+const tambahBarang = (sp, satuanId, qty) => kirim(() => post(`/transaksi/${id.value}/sparepart`, { sparepart_id: sp.id, satuan_id: satuanId, qty, diskon: 0 }), `${sp.nama} ditambahkan`)
 
 // ---- pilih dari daftar kartu (sama seperti layar kasir): dialog tetap terbuka supaya bisa menambah beberapa barang
 const dlgGrid = ref(false)
@@ -196,7 +146,7 @@ const gridRef = ref()
 
 async function tambahDariGrid(sp, satuan, qty = 1) {
   // stok di kartu ikut disegarkan, supaya angkanya tidak basi setelah barang masuk
-  if (await tambahSp(sp, { satuan_id: satuan.satuan_id, qty, diskon: 0 }, false)) gridRef.value?.segarkan([sp.id])
+  if (await tambahBarang(sp, satuan.satuan_id, qty)) gridRef.value?.segarkan([sp.id])
 }
 /** Satu satuan atau hasil scan barcode langsung masuk; barang beberapa satuan menanyakan satuan dulu. */
 function pilihDariGrid(sp, satuanBarcode) {
@@ -208,25 +158,13 @@ function pilihDariGrid(sp, satuanBarcode) {
   return tambahDariGrid(sp, sp.satuans[0])
 }
 
-/** Enter di kotak cari: hasil tunggal (mis. hasil scan barcode) langsung ditambahkan 1 satuan sesuai barcode. */
-async function enterSp(e) {
-  const q = e.target.value.trim()
-  if (!q || spPilih.value) return
-  const hasil = await cariSp(q).catch(() => [])
-  if (hasil.length !== 1) return
-  const sp = hasil[0]
-  const sat = sp.satuans.find((s) => s.barcode === q) || sp.satuans.find((s) => s.satuan_id === sp.satuan_dasar_id) || sp.satuans[0]
-  if (!sat) return
-  await tambahSp(sp, { satuan_id: sat.satuan_id, qty: 1, diskon: 0 })
-}
-
 function simpanSp(row) {
   const a = asli('spareparts', row)
   if (a && a.qty === row.qty && a.diskon === row.diskon) return
   if (!row.qty) return muat()
   kirim(() => put(`/transaksi/${id.value}/sparepart/${row.id}`, { qty: row.qty, diskon: row.diskon ?? 0 }))
 }
-const hapusSp = (row) => kirim(() => del(`/transaksi/${id.value}/sparepart/${row.id}`), 'Barang dihapus')
+const hapusSp = (row) => tanyaHapus(`${row.nama} akan dihapus dan stoknya dikembalikan.`, () => kirim(() => del(`/transaksi/${id.value}/sparepart/${row.id}`), 'Barang dihapus'))
 
 // ---------------------------------------------------------------- status & aksi
 const maju = computed(() => ({ antri: { s: 'dikerjakan', l: 'Mulai Dikerjakan', i: 'pi pi-play' }, dikerjakan: { s: 'selesai', l: 'Tandai Selesai', i: 'pi pi-check-circle' } })[t.value?.status])
@@ -249,6 +187,8 @@ const kirimBayar = async (metode, dibayar) => (await post(`/transaksi/${id.value
   <PageHeader :title="t ? t.nomor : 'Transaksi'" back="/transaksi" :subtitle="t ? tglJam(t.created_at) : ''">
     <StatusTag v-if="t" :status="t.status" :jenis="t.jenis" class="head-tag" />
   </PageHeader>
+
+  <BannerShift v-if="t?.terbuka" />
 
   <Message v-if="loadError" severity="error" :closable="false">
     {{ loadError }} <a href="#" class="underline" @click.prevent="muat">Coba lagi</a>
@@ -308,6 +248,16 @@ const kirimBayar = async (metode, dibayar) => (await post(`/transaksi/${id.value
         </div>
       </section>
 
+      <!-- tambah: satu kotak cari untuk jasa dan barang -->
+      <section v-if="edit" class="panel card">
+        <header class="card-head">
+          <span class="card-ico"><BIcon name="sparepart" /></span>
+          <h2>{{ servis ? 'Tambah jasa atau barang' : 'Tambah barang' }}</h2>
+          <Button label="Lihat semua barang" icon="pi pi-th-large" size="small" text class="geser" @click="dlgGrid = true" />
+        </header>
+        <TambahCari :mekaniks="mekaniks" :tambah-jasa="tambahJasa" :tambah-barang="tambahBarang" :servis="servis" :disabled="pending > 0" />
+      </section>
+
       <!-- jasa -->
       <section v-if="servis" class="panel card">
         <header class="card-head">
@@ -339,42 +289,8 @@ const kirimBayar = async (metode, dibayar) => (await post(`/transaksi/${id.value
           </div>
         </div>
         <p v-else-if="!edit" class="muted kosong-baris">Tidak ada jasa.</p>
-        <p v-else class="muted kosong-baris">Belum ada jasa. Tambahkan di bawah.</p>
+        <p v-else class="muted kosong-baris">Belum ada jasa. Tambahkan lewat kotak cari di atas.</p>
 
-        <form v-if="edit" class="tambah" @submit.prevent="tambahJasa">
-          <div class="field grow">
-            <label for="jasa">Tambah jasa</label>
-            <AutoComplete
-              v-model="jasaInput"
-              :suggestions="jasaHasil"
-              option-label="nama"
-              dropdown
-              dropdown-mode="blank"
-              fluid
-              input-id="jasa"
-              placeholder="Pilih dari daftar atau ketik nama jasa"
-              @complete="cariJasa"
-              @option-select="pilihJasa"
-            >
-              <template #option="{ option }">
-                <div class="opt"><span>{{ option.nama }}</span><small class="muted">{{ option.kategori }} · {{ rp(option.harga_standar) }}</small></div>
-              </template>
-            </AutoComplete>
-          </div>
-          <div class="field">
-            <label for="mek">Mekanik</label>
-            <PilihMekanik v-model="jasaForm.mekaniks" :options="mekaniks" input-id="mek" />
-          </div>
-          <div class="field">
-            <label for="hj">Harga</label>
-            <InputNumber v-model="jasaForm.harga" input-id="hj" mode="currency" currency="IDR" locale="id-ID" :max-fraction-digits="0" :min="0" fluid />
-          </div>
-          <div class="field">
-            <label for="dj">Diskon</label>
-            <InputNumber v-model="jasaForm.diskon" input-id="dj" mode="currency" currency="IDR" locale="id-ID" :max-fraction-digits="0" :min="0" fluid />
-          </div>
-          <Button type="submit" label="Tambah" icon="pi pi-plus" :disabled="!jasaBisa || pending > 0" class="btn-tambah" />
-        </form>
       </section>
 
       <!-- sparepart -->
@@ -405,65 +321,8 @@ const kirimBayar = async (metode, dibayar) => (await post(`/transaksi/${id.value
           </div>
         </div>
         <p v-else-if="!edit" class="muted kosong-baris">Tidak ada sparepart.</p>
-        <p v-else class="muted kosong-baris">Belum ada barang. Cari di bawah atau scan barcode lalu tekan Enter.</p>
+        <p v-else class="muted kosong-baris">Belum ada barang. Cari lewat kotak di atas atau scan barcode lalu tekan Enter.</p>
 
-        <form v-if="edit" class="tambah sp" @submit.prevent="tambahSp()">
-          <div class="field grow">
-            <div class="lbl-baris">
-              <label for="cari-sp">Tambah barang</label>
-              <Button label="Lihat semua barang" icon="pi pi-th-large" size="small" text @click="dlgGrid = true" />
-            </div>
-            <AutoComplete
-              ref="spAuto"
-              v-model="spInput"
-              :suggestions="spHasil"
-              option-label="nama"
-              dropdown
-              dropdown-mode="blank"
-              fluid
-              input-id="cari-sp"
-              placeholder="Cari nama, kode, atau scan barcode"
-              :option-disabled="stokHabis"
-              @complete="carikan"
-              @option-select="pilihSp"
-              @keydown.enter.prevent="enterSp"
-            >
-              <template #option="{ option }">
-                <div class="opt-sp">
-                  <div class="opt">
-                    <span>{{ option.nama }} <small v-if="option.merk" class="muted">{{ option.merk }}</small></span>
-                    <small class="muted">{{ option.kode }}<template v-if="option.lokasi"> · Rak {{ option.lokasi }}</template></small>
-                  </div>
-                  <div class="opt-kanan">
-                    <strong class="num">{{ rp(hargaDasar(option)) }}</strong>
-                    <small v-if="stokHabis(option)" class="habis">Stok habis</small>
-                    <small v-else :class="stokTipis(option) ? 'tipis' : 'muted'">Stok {{ fmtQty(option.stok) }} {{ option.satuan_dasar }}</small>
-                    <CabangLain :sparepart="option" />
-                  </div>
-                </div>
-              </template>
-              <template #empty>Barang tidak ditemukan atau stok habis.</template>
-            </AutoComplete>
-            <small v-if="spPilih" class="hint">Barang ini punya beberapa satuan. Pilih satuan dan jumlah, lalu tekan Tambah.</small>
-            <small v-else class="hint">Pilih barang untuk langsung menambah 1. Jumlah dan diskon bisa diubah di tabel.</small>
-          </div>
-          <div class="field">
-            <label for="sat">Satuan</label>
-            <Select v-model="spForm.satuan_id" :options="spPilih?.satuans || []" option-value="satuan_id" input-id="sat" :disabled="!spPilih" placeholder="Satuan" fluid>
-              <template #value="{ value }">{{ spPilih?.satuans.find((s) => s.satuan_id === value)?.nama || 'Satuan' }}</template>
-              <template #option="{ option }">{{ option.nama }}<small class="muted"> · isi {{ fmtQty(option.isi) }} · {{ rp(option.harga_jual) }}</small></template>
-            </Select>
-          </div>
-          <div class="field">
-            <label for="qty">Jumlah</label>
-            <InputNumber v-model="spForm.qty" input-id="qty" :min="0" :max-fraction-digits="2" locale="id-ID" :disabled="!spPilih" fluid />
-          </div>
-          <div class="field">
-            <label for="ds">Diskon</label>
-            <InputNumber v-model="spForm.diskon" input-id="ds" mode="currency" currency="IDR" locale="id-ID" :max-fraction-digits="0" :min="0" :disabled="!spPilih" fluid />
-          </div>
-          <Button type="submit" :label="hargaBaris ? `Tambah ${rp(hargaBaris - (spForm.diskon || 0))}` : 'Tambah'" icon="pi pi-plus" :disabled="!spPilih || !spForm.qty || pending > 0" class="btn-tambah" />
-        </form>
       </section>
     </div>
 
@@ -490,8 +349,9 @@ const kirimBayar = async (metode, dibayar) => (await post(`/transaksi/${id.value
         <div class="aksi">
           <template v-if="edit">
             <Button v-if="servis && maju" :label="maju.l" :icon="maju.i" severity="secondary" outlined fluid :disabled="pending > 0" @click="ubahStatus(maju.s)" />
-            <Button label="Bayar" icon="pi pi-wallet" size="large" fluid :disabled="kosong || pending > 0" :loading="pending > 0" @click="bayarDialog = true" />
-            <small v-if="kosong" class="muted c">Tambahkan jasa atau sparepart dulu untuk bisa membayar.</small>
+            <Button label="Bayar" icon="pi pi-wallet" size="large" fluid :disabled="kosong || !shift.bisa || pending > 0" :loading="pending > 0" @click="bayarDialog = true" />
+            <small v-if="!shift.bisa" class="muted c">Buka shift dulu untuk bisa membayar.</small>
+            <small v-else-if="kosong" class="muted c">Tambahkan jasa atau sparepart dulu untuk bisa membayar.</small>
           </template>
           <Button v-if="t.status === 'lunas'" label="Cetak Nota" icon="pi pi-print" size="large" fluid @click="cetak" />
           <Button v-if="t.status === 'batal' || t.status === 'lunas'" label="Transaksi Baru" icon="pi pi-plus" severity="secondary" outlined fluid @click="router.push(servis ? '/servis' : '/kasir')" />
@@ -512,11 +372,11 @@ const kirimBayar = async (metode, dibayar) => (await post(`/transaksi/${id.value
     <!-- bar bawah di HP -->
     <div v-if="edit" class="mbar">
       <div><small class="muted">Total</small><strong class="num">{{ rp(t.total) }}</strong></div>
-      <Button label="Bayar" icon="pi pi-wallet" :disabled="kosong || pending > 0" @click="bayarDialog = true" />
+      <Button label="Bayar" icon="pi pi-wallet" :disabled="kosong || !shift.bisa || pending > 0" @click="bayarDialog = true" />
     </div>
   </div>
 
-  <BayarDialog v-if="t" v-model:visible="bayarDialog" :total="t.total" :kirim="kirimBayar" @paid="sudahBayar" />
+  <BayarDialog v-if="t" v-model:visible="bayarDialog" :total="t.total" :kirim="kirimBayar" @paid="sudahBayar" @baru="router.push(servis ? '/servis' : '/kasir')" />
   <BatalDialog v-if="t" v-model:visible="batalDialog" :transaksi="t" @batal="terima" />
   <LengkapiMotorDialog v-if="t?.kendaraan" v-model:visible="motorDialog" :kendaraan="t.kendaraan" @saved="muat" />
 
@@ -756,6 +616,10 @@ const kirimBayar = async (metode, dibayar) => (await post(`/transaksi/${id.value
 .kosong-baris {
   margin: 0;
   padding: 8px 0;
+}
+
+.geser {
+  margin-left: auto;
 }
 
 /* form tambah */

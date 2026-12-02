@@ -8,7 +8,7 @@ import { useToast } from 'primevue/usetoast'
 // `kirim(metode, dibayar)` melakukan pembayaran ke server dan mengembalikan data transaksi lunas.
 const props = defineProps({ total: { type: Number, required: true }, kirim: { type: Function, required: true } })
 const visible = defineModel('visible', { default: false })
-const emit = defineEmits(['paid', 'gagal'])
+const emit = defineEmits(['paid', 'gagal', 'baru'])
 
 const toast = useToast()
 const metode = ref('tunai')
@@ -53,6 +53,10 @@ async function bayar() {
   }
 }
 
+function baru() {
+  visible.value = false
+  emit('baru')
+}
 const cetak = () => window.open(`/cetak/nota/${hasil.value.id}?print=1`, '_blank')
 </script>
 
@@ -69,7 +73,7 @@ const cetak = () => window.open(`/cetak/nota/${hasil.value.id}?print=1`, '_blank
       </div>
       <div class="ok-actions">
         <Button label="Cetak Nota" icon="pi pi-print" @click="cetak" />
-        <Button label="Selesai" severity="secondary" outlined @click="visible = false" />
+        <Button label="Transaksi Baru" icon="pi pi-plus" severity="secondary" outlined @click="baru" />
       </div>
     </div>
 
