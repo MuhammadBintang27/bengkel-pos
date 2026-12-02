@@ -126,7 +126,7 @@ function buka(id) {
     <!-- HP: bar bawah + laci keranjang -->
     <template v-if="mobile">
       <button class="cart-bar" @click="dlg.cart = true">
-        <span><BIcon name="jual" :size="20" /> {{ store.jumlahItem }} jenis barang</span>
+        <span><BIcon name="jual" :size="20" /> {{ store.jumlahItem }} jenis barang<template v-if="store.tertunda.length"> · {{ store.tertunda.length }} pembeli menunggu</template></span>
         <strong class="num">{{ rp(store.total) }}</strong>
       </button>
       <Drawer v-model:visible="dlg.cart" position="bottom" header="Keranjang" class="cart-drawer">

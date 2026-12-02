@@ -11,8 +11,6 @@ const store = useKasirStore()
 
 const menu = ref()
 const aksi = computed(() => [
-  { label: 'Keranjang baru (tahan yang ini)', icon: 'pi pi-pause', disabled: !store.jumlahItem, command: () => store.tahan() },
-  { separator: true },
   { label: 'Kosongkan keranjang', icon: 'pi pi-trash', disabled: !store.jumlahItem, command: () => emit('kosongkan') },
 ])
 
@@ -34,13 +32,18 @@ function ubah(b, delta) {
       </span>
     </header>
 
-    <nav v-if="store.tertunda.length" class="tunda" aria-label="Keranjang tertunda">
-      <span class="muted">Tertunda:</span>
-      <span v-for="(x, n) in store.tertunda" :key="x.id" class="chip">
-        <button class="pill" :aria-label="`Buka keranjang tertunda ${n + 1}`" @click="emit('buka', x.id)">{{ n + 1 }} <small>{{ rp(store.totalTunda(x)) }}</small></button>
-        <button class="buang" aria-label="Buang keranjang tertunda" @click="emit('buang', x.id)"><i class="pi pi-times" /></button>
+    <!-- Beberapa pembeli sekaligus: yang belum siap bayar ditahan, pembeli berikutnya dilayani dulu. -->
+    <nav v-if="store.jumlahItem || store.tertunda.length" class="tunda" aria-label="Pembeli">
+      <span class="chip on" aria-current="true"><span class="pill">{{ store.label({ nomor: store.nomor, nama: store.nama }) }} <small>{{ rp(store.total) }}</small></span></span>
+      <span v-for="x in store.tertunda" :key="x.id" class="chip">
+        <button class="pill" :aria-label="`Layani ${store.label(x)}`" :title="`Layani ${store.label(x)}`" @click="emit('buka', x.id)">{{ store.label(x) }} <small>{{ rp(store.totalTunda(x)) }}</small></button>
+        <button class="buang" :aria-label="`Buang keranjang ${store.label(x)}`" @click="emit('buang', x.id)"><i class="pi pi-times" /></button>
       </span>
+      <Button label="Pembeli baru" icon="pi pi-plus" size="small" text class="baru" :disabled="!store.jumlahItem" title="Tahan keranjang ini dan layani pembeli lain" @click="store.tahan()" />
     </nav>
+    <div v-if="store.jumlahItem || store.tertunda.length" class="nama">
+      <InputText v-model="store.nama" size="small" fluid maxlength="40" placeholder="Nama pembeli (opsional, untuk membedakan)" aria-label="Nama pembeli" />
+    </div>
 
     <div v-if="!store.jumlahItem" class="empty">
       <i class="pi pi-shopping-cart" />
@@ -114,6 +117,20 @@ function ubah(b, delta) {
   border: 1px solid var(--p-content-border-color);
   border-radius: 999px;
   background: var(--p-content-background);
+}
+.chip.on {
+  border-color: var(--p-primary-color);
+  background: color-mix(in srgb, var(--p-primary-color) 12%, var(--p-content-background));
+}
+.chip.on .pill {
+  padding-right: 12px;
+  cursor: default;
+}
+.baru {
+  flex: none;
+}
+.nama {
+  padding: 8px 12px 0;
 }
 .chip:hover {
   border-color: var(--p-primary-color);

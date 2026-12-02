@@ -17,9 +17,12 @@ export const useKasirStore = defineStore('kasir', () => {
   const awal = load(KEY, {})
   const baris = ref(Array.isArray(awal.baris) ? awal.baris : [])
   const tertunda = ref(Array.isArray(awal.tertunda) ? awal.tertunda : [])
+  // tiap pembeli punya nomor tetap (tidak bergeser saat keranjang ditukar) dan nama opsional
+  const nomor = ref(awal.nomor || 1)
+  const nama = ref(awal.nama || '')
   const mengirim = ref(false)
 
-  watch([baris, tertunda], () => save(KEY, { baris: baris.value, tertunda: tertunda.value }), { deep: true })
+  watch([baris, tertunda, nomor, nama], () => save(KEY, { baris: baris.value, tertunda: tertunda.value, nomor: nomor.value, nama: nama.value }), { deep: true })
 
   const subtotal = (b) => Math.round(b.qty * b.harga) - b.diskon
   const total = computed(() => baris.value.reduce((s, b) => s + subtotal(b), 0))
@@ -71,7 +74,12 @@ export const useKasirStore = defineStore('kasir', () => {
     return { ok: true }
   }
 
-  const kosongkan = () => (baris.value = [])
+  /** Keranjang kosong untuk pembeli berikutnya: nomor baru sesudah yang sedang menunggu (kembali ke 1 bila tidak ada). */
+  function kosongkan() {
+    baris.value = []
+    nama.value = ''
+    nomor.value = Math.max(0, ...tertunda.value.map((t) => t.nomor || 0)) + 1
+  }
 
   /** Samakan baris dengan data terbaru dari server (stok, harga, rak) yang sudah dimuat grid. */
   function catatBarang(items) {
@@ -97,8 +105,10 @@ export const useKasirStore = defineStore('kasir', () => {
   // ---- keranjang tertunda (hanya di komputer ini)
   function tahan() {
     if (!baris.value.length) return
-    tertunda.value.push({ id: Date.now(), baris: baris.value })
+    tertunda.value.push({ id: Date.now(), baris: baris.value, nomor: nomor.value, nama: nama.value })
     baris.value = []
+    nama.value = ''
+    nomor.value = Math.max(nomor.value, ...tertunda.value.map((t) => t.nomor || 0)) + 1
   }
 
   function buka(id) {
@@ -107,7 +117,11 @@ export const useKasirStore = defineStore('kasir', () => {
     tertunda.value = tertunda.value.filter((x) => x.id !== id)
     tahan()
     baris.value = t.baris
+    nomor.value = t.nomor || nomor.value
+    nama.value = t.nama || ''
   }
+
+  const label = (t) => t.nama || `Pembeli ${t.nomor || ''}`.trim()
 
   const buang = (id) => (tertunda.value = tertunda.value.filter((x) => x.id !== id))
 
@@ -128,5 +142,5 @@ export const useKasirStore = defineStore('kasir', () => {
     }
   }
 
-  return { baris, tertunda, mengirim, total, jumlahItem, ids, subtotal, totalTunda, sisaDasar, tambah, ubah, hapus, kosongkan, catatBarang, segarkan, tahan, buka, buang, kirim }
+  return { baris, tertunda, nomor, nama, label, mengirim, total, jumlahItem, ids, subtotal, totalTunda, sisaDasar, tambah, ubah, hapus, kosongkan, catatBarang, segarkan, tahan, buka, buang, kirim }
 })

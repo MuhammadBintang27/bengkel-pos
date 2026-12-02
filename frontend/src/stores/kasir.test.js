@@ -96,4 +96,18 @@ describe('keranjang tertunda dan sinkron data server', () => {
     expect(s.total).toBe(50000)
     expect(s.ubah(b, { qty: 8 }).ok).toBe(false) // stok baru 7
   })
+
+  it('tiap pembeli punya nomor tetap dan nama yang ikut ditahan', () => {
+    const s = useKasirStore()
+    s.baris = [{ key: 'a', sparepart_id: 1, satuan_id: 1, qty: 1, harga: 1000, diskon: 0, isi: 1 }]
+    s.nama = 'Pak Budi'
+    s.tahan()
+    expect([s.nomor, s.nama]).toEqual([2, ''])
+    s.baris = [{ key: 'b', sparepart_id: 2, satuan_id: 1, qty: 1, harga: 500, diskon: 0, isi: 1 }]
+    s.buka(s.tertunda[0].id)
+    expect([s.nomor, s.nama, s.tertunda[0].nomor]).toEqual([1, 'Pak Budi', 2])
+    expect(s.label(s.tertunda[0])).toBe('Pembeli 2')
+    s.kosongkan()
+    expect(s.nomor).toBe(3)
+  })
 })
